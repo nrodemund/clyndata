@@ -1,0 +1,11 @@
+{
+  "name": "@clyndata/schema-mapping",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Data-model profiles (OMOP CDM, ...) mapped to the clyndata view model.",
+  "exports": { ".": "./src/index.js" },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}

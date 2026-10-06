@@ -1,0 +1,37 @@
+// @ts-check
+export { loadConfig, DEFAULT_CONFIG } from './config.js';
+export { createLogger } from './logger.js';
+export { ServiceRegistry } from './registry.js';
+export { Runtime } from './runtime.js';
+
+/**
+ * @typedef {object} ModuleContext
+ * @property {Record<string, any>} config        this module's section (`modules.<name>`)
+ * @property {Readonly<Record<string, any>>} globalConfig full resolved configuration
+ * @property {import('./registry.js').ServiceRegistry} services
+ * @property {import('./logger.js').Logger} logger
+ * @property {{ instanceId: string, mode: string, modules: string[], configDir: string }} runtime
+ */
+
+/**
+ * @typedef {object} Route
+ * @property {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} method
+ * @property {string} path   path below /api, e.g. "/patients/:id"
+ * @property {(req: { params: Record<string,string>, query: URLSearchParams, body: any, headers: Record<string, any> }) => Promise<any>} handler
+ * @property {boolean} [public] true = no session required
+ */
+
+/**
+ * @typedef {object} ClyndataModule
+ * @property {string} name
+ * @property {string[]} [dependsOn]
+ * @property {string} [provides]
+ * @property {(ctx: ModuleContext) => Promise<void>} [init]
+ * @property {() => Promise<void>} [start]
+ * @property {() => Promise<void>} [stop]
+ * @property {() => Promise<{ status: 'ok'|'degraded'|'down', [k: string]: any }>} [health]
+ * @property {Record<string, (...args: any[]) => any>} [api]
+ * @property {Route[]} [routes]
+ */
+
+/** @typedef {() => ClyndataModule} ModuleFactory */

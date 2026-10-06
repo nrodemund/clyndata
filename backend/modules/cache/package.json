@@ -1,0 +1,21 @@
+{
+  "name": "@clyndata/cache",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Tiered cache: L1 in-process LRU, optional L2 Redis.",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@clyndata/core": "*"
+  },
+  "peerDependencies": {
+    "ioredis": "^5.4.0"
+  },
+  "peerDependenciesMeta": {
+    "ioredis": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@clyndata/core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "clyndata module contract, runtime, service registry, config bootstrap and logger.",
+  "exports": {
+    ".": "./src/index.js"
+  }
+}

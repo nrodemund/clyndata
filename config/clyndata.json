@@ -1,0 +1,20 @@
+{
+  "instance": { "name": "clyndata-local" },
+  "server": { "host": "0.0.0.0", "port": 8080 },
+  "mode": "minimal",
+  "modules": {
+    "enabled": ["*"],
+    "gateway": { "serveFrontend": true, "frontendDist": "../frontend/dist" },
+    "content-delivery": { "maxConcurrentQueries": 16 }
+  },
+  "configStore": {
+    "driver": "sqlite",
+    "file": "clyndata.config.sqlite",
+    "url": null
+  },
+  "cache": {
+    "l1": { "maxEntries": 10000, "ttlSeconds": 300 },
+    "l2": { "driver": "none", "url": null }
+  },
+  "logging": { "level": "info", "format": "pretty" }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@clyndata/config-store",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Persistent, versioned clyndata configuration (SQLite default, PostgreSQL).",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@clyndata/core": "*"
+  },
+  "peerDependencies": {
+    "pg": "^8.13.0"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  }
+}

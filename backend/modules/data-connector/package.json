@@ -1,0 +1,29 @@
+{
+  "name": "@clyndata/data-connector",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Dialect adapters to the target dataset: mssql, postgres, mysql, sqlite.",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@clyndata/core": "*"
+  },
+  "peerDependencies": {
+    "mssql": "^11.0.0",
+    "mysql2": "^3.11.0",
+    "pg": "^8.13.0"
+  },
+  "peerDependenciesMeta": {
+    "mssql": {
+      "optional": true
+    },
+    "mysql2": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
+  }
+}

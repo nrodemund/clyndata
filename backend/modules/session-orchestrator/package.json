@@ -1,0 +1,11 @@
+{
+  "name": "@clyndata/session-orchestrator",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "User sessions, authentication and permission scopes.",
+  "exports": { ".": "./src/index.js" },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}

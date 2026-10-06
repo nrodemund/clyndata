@@ -1,0 +1,11 @@
+{
+  "name": "@clyndata/content-delivery",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Builds view payloads (patient list, timeline, flowsheet) from mapped data, cached.",
+  "exports": { ".": "./src/index.js" },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}

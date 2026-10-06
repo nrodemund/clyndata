@@ -1,0 +1,119 @@
+{
+  "id": "omop-cdm-5.4",
+  "label": "OMOP Common Data Model 5.4",
+  "schemaRoles": ["cdm", "vocabulary"],
+  "entities": {
+    "patient": {
+      "table": "cdm.person",
+      "key": "person_id",
+      "fields": {
+        "id": "person_id",
+        "sex": { "concept": "gender_concept_id" },
+        "birthYear": "year_of_birth",
+        "birthDate": "birth_datetime",
+        "sourceId": "person_source_value"
+      }
+    },
+    "encounter": {
+      "table": "cdm.visit_occurrence",
+      "key": "visit_occurrence_id",
+      "patientKey": "person_id",
+      "fields": {
+        "id": "visit_occurrence_id",
+        "type": { "concept": "visit_concept_id" },
+        "start": "visit_start_datetime",
+        "end": "visit_end_datetime",
+        "careSite": "care_site_id"
+      }
+    },
+    "measurement": {
+      "table": "cdm.measurement",
+      "key": "measurement_id",
+      "patientKey": "person_id",
+      "encounterKey": "visit_occurrence_id",
+      "time": "measurement_datetime",
+      "fields": {
+        "id": "measurement_id",
+        "concept": { "concept": "measurement_concept_id" },
+        "value": "value_as_number",
+        "valueConcept": { "concept": "value_as_concept_id" },
+        "unit": { "concept": "unit_concept_id" },
+        "rangeLow": "range_low",
+        "rangeHigh": "range_high"
+      }
+    },
+    "observation": {
+      "table": "cdm.observation",
+      "key": "observation_id",
+      "patientKey": "person_id",
+      "encounterKey": "visit_occurrence_id",
+      "time": "observation_datetime",
+      "fields": {
+        "id": "observation_id",
+        "concept": { "concept": "observation_concept_id" },
+        "valueNumber": "value_as_number",
+        "valueText": "value_as_string",
+        "valueConcept": { "concept": "value_as_concept_id" }
+      }
+    },
+    "medication": {
+      "table": "cdm.drug_exposure",
+      "key": "drug_exposure_id",
+      "patientKey": "person_id",
+      "encounterKey": "visit_occurrence_id",
+      "time": "drug_exposure_start_datetime",
+      "fields": {
+        "id": "drug_exposure_id",
+        "concept": { "concept": "drug_concept_id" },
+        "start": "drug_exposure_start_datetime",
+        "end": "drug_exposure_end_datetime",
+        "quantity": "quantity",
+        "route": { "concept": "route_concept_id" }
+      }
+    },
+    "procedure": {
+      "table": "cdm.procedure_occurrence",
+      "key": "procedure_occurrence_id",
+      "patientKey": "person_id",
+      "time": "procedure_datetime",
+      "fields": {
+        "id": "procedure_occurrence_id",
+        "concept": { "concept": "procedure_concept_id" }
+      }
+    },
+    "condition": {
+      "table": "cdm.condition_occurrence",
+      "key": "condition_occurrence_id",
+      "patientKey": "person_id",
+      "time": "condition_start_datetime",
+      "fields": {
+        "id": "condition_occurrence_id",
+        "concept": { "concept": "condition_concept_id" },
+        "end": "condition_end_datetime"
+      }
+    },
+    "note": {
+      "table": "cdm.note",
+      "key": "note_id",
+      "patientKey": "person_id",
+      "time": "note_datetime",
+      "fields": {
+        "id": "note_id",
+        "title": "note_title",
+        "text": "note_text",
+        "type": { "concept": "note_type_concept_id" }
+      }
+    },
+    "concept": {
+      "table": "vocabulary.concept",
+      "key": "concept_id",
+      "fields": {
+        "id": "concept_id",
+        "name": "concept_name",
+        "vocabulary": "vocabulary_id",
+        "code": "concept_code",
+        "domain": "domain_id"
+      }
+    }
+  }
+}

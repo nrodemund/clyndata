@@ -1,0 +1,24 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# runtime config stores / local data
+config/*.sqlite
+config/*.sqlite-*
+config/local.json
+data/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store

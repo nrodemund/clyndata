@@ -1,0 +1,11 @@
+{
+  "name": "@clyndata/cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "clyndata launcher: start all modules or a selection in one process.",
+  "bin": { "clyndata": "./src/bin.js" },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}
