@@ -38,11 +38,12 @@ clyndata/
 │   │   └── cli/              `clyndata start` launcher (all-in-one or selected modules)
 │   ├── modules/
 │   │   ├── gateway/          HTTP entry point / REST API, serves the frontend build
+│   │   ├── admin-console/    optional backend console (config, profiling, stats), own port
 │   │   ├── session-orchestrator/  user sessions, auth, routing of requests to workers
 │   │   ├── content-delivery/ assembles view payloads (patient timeline, flowsheets…)
 │   │   ├── cache/            tiered cache: L1 in-process LRU, L2 Redis (optional)
 │   │   ├── config-store/     persistent configuration (SQLite default, PostgreSQL)
-│   │   ├── data-connector/   target-dataset adapters: mssql, postgres, mysql, sqlite
+│   │   ├── data-connector/   connections of kind sql: mssql, postgres, mysql, sqlite
 │   │   └── schema-mapping/   data-model profiles (OMOP CDM …) → clyndata view model
 │   └── python/               optional Python modules (analytics, NLP, heavy compute)
 ├── config/                   bootstrap config, profiles, local SQLite config store
@@ -60,7 +61,14 @@ npm run dev:frontend      # Vite dev server on :5173, proxies /api to :8080
 ```
 
 Then open <http://localhost:5173>. Check the backend with
-`curl localhost:8080/api/health`.
+`curl localhost:8080/api/health`. The admin console runs on
+<http://localhost:8090>.
+
+In demo mode (`auth.autoLogin`), every browser is logged in as the single
+superuser at normal level. Use the mode switch in the header to enter config
+mode. The generated superuser password is printed once to the log on first
+start. To see data, add a connection and a data source to
+`config/local.json`; see [docs/data-sources.md](docs/data-sources.md).
 
 Run only some modules in this process (for example on a dedicated cache or
 data node):
@@ -74,9 +82,13 @@ npm run start:module -- data-connector,cache
 | Document | Content |
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | Overall architecture, run modes, request flow |
+| [docs/core.md](docs/core.md) | Core process: core config file, connections & credentials, module registration |
+| [docs/views.md](docs/views.md) | Views, elements, context, embedding vs. windows, versioning |
+| [docs/access-levels.md](docs/access-levels.md) | Superuser, access levels (reader → superadmin), config mode, departments |
+| [docs/admin-console.md](docs/admin-console.md) | Optional backend admin console: basic config, profiling, statistics |
 | [docs/modules.md](docs/modules.md) | Module contract and description of each module |
-| [docs/configuration.md](docs/configuration.md) | `config/` folder, bootstrap file, config store, env overrides |
-| [docs/data-sources.md](docs/data-sources.md) | Database adapters, data-model profiles, OMOP mapping |
+| [docs/configuration.md](docs/configuration.md) | `config/` folder, core config file, secrets, config store, env overrides |
+| [docs/data-sources.md](docs/data-sources.md) | Connections, named data sources, data definitions, adapters, profiles |
 | [docs/caching.md](docs/caching.md) | Cache tiers, keys, invalidation |
 | [docs/deployment.md](docs/deployment.md) | From single process to multi-server deployments |
 | [docs/frontend.md](docs/frontend.md) | Frontend structure and conventions |

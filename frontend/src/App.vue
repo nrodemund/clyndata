@@ -8,7 +8,7 @@ onMounted(() => session.ensureSession().catch(() => undefined));
 </script>
 
 <template>
-  <AppHeader :user="session.user" />
+  <AppHeader />
   <main class="content">
     <RouterView />
   </main>

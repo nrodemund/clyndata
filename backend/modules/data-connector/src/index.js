@@ -18,8 +18,9 @@ const ADAPTERS = {
  */
 
 /**
- * data-connector: connections to target datasets, one pool per dataset.
- * Dataset definitions are read from the config store (namespace "datasets").
+ * data-connector: handles connections of kind "sql", one pool per connection.
+ * Data sources and connections (incl. credentials) come from the core service,
+ * which only hands out credentials to granted modules (see docs/core.md).
  * @type {import('@clyndata/core').ModuleFactory}
  */
 export default function createDataConnector() {
@@ -28,21 +29,28 @@ export default function createDataConnector() {
   /** @type {Map<string, Promise<Adapter>>} */
   const pools = new Map();
 
-  /** @param {string} datasetId */
-  function connection(datasetId) {
-    let pool = pools.get(datasetId);
+  /**
+   * Adapter for the connection behind a data source (pools are per connection,
+   * so several data sources on one server share a pool).
+   * @param {string} dataSourceId
+   */
+  async function adapterFor(dataSourceId) {
+    const core = ctx.services.get('core');
+    const ds = await core.dataSource(dataSourceId);
+    const poolKey = ds.connection;
+    let pool = pools.get(poolKey);
     if (!pool) {
       pool = (async () => {
-        const ds = await ctx.services.get('config').get('datasets', datasetId);
-        if (!ds) throw new Error(`Unknown dataset "${datasetId}"`);
-        const loader = ADAPTERS[/** @type {keyof ADAPTERS} */ (ds.dialect)];
-        if (!loader) throw new Error(`Unsupported dialect "${ds.dialect}"`);
+        const conn = await core.connection(ds.connection, 'data-connector');
+        if (conn.kind !== 'sql') throw new Error(`Connection "${conn.id}" has kind "${conn.kind}", not "sql"`);
+        const loader = ADAPTERS[/** @type {keyof ADAPTERS} */ (conn.dialect)];
+        if (!loader) throw new Error(`Unsupported SQL dialect "${conn.dialect}"`);
         const { connect } = await loader();
-        ctx.logger.info('connecting dataset', { dataset: datasetId, dialect: ds.dialect });
-        return connect(ds, ctx.runtime.configDir);
+        ctx.logger.info('opening connection', { connection: conn.id, dialect: conn.dialect });
+        return connect(conn, { schemas: ds.schemas, configDir: ctx.runtime.configDir });
       })();
-      pool.catch(() => pools.delete(datasetId));
-      pools.set(datasetId, pool);
+      pool.catch(() => pools.delete(poolKey));
+      pools.set(poolKey, pool);
     }
     return pool;
   }
@@ -50,8 +58,7 @@ export default function createDataConnector() {
   return {
     name: 'data-connector',
     provides: 'data',
-    dependsOn: ['config-store'],
-
+    
     async init(c) {
       ctx = c;
     },
@@ -62,24 +69,29 @@ export default function createDataConnector() {
     },
 
     async health() {
-      return { status: 'ok', openDatasets: [...pools.keys()] };
+      return { status: 'ok', openConnections: [...pools.keys()] };
     },
 
     api: {
       /**
-       * Run a read-only, parameterized query on a dataset.
-       * @param {string} datasetId
+       * Run a read-only, parameterized query on a data source.
+       * @param {string} dataSourceId
        * @param {string} sql
        * @param {any[]} [params]
        */
-      async query(datasetId, sql, params = []) {
+      async query(dataSourceId, sql, params = []) {
         if (!/^\s*(select|with)\b/i.test(sql)) throw new Error('data-connector only allows read-only SELECT queries');
-        const adapter = await connection(datasetId);
-        return adapter.query(sql, params);
+        const adapter = await adapterFor(dataSourceId);
+        const started = performance.now();
+        try {
+          return await adapter.query(sql, params);
+        } finally {
+          ctx.services.get('metrics').timing(`data.${dataSourceId}`, performance.now() - started);
+        }
       },
-      /** @param {string} datasetId */
-      async dialect(datasetId) {
-        return (await connection(datasetId)).dialect;
+      /** @param {string} dataSourceId */
+      async dialect(dataSourceId) {
+        return (await adapterFor(dataSourceId)).dialect;
       },
     },
   };

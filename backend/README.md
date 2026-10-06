@@ -5,7 +5,8 @@ See [docs/modules.md](../docs/modules.md) and
 [docs/architecture.md](../docs/architecture.md).
 
 ```
-packages/core     module contract, Runtime, ServiceRegistry, loadConfig, logger
+packages/core     module contract, Runtime, ServiceRegistry, loadConfig, logger,
+                  core service (data sources, connections, secrets), access levels, metrics
 packages/cli      `clyndata start [--modules a,b] [--port] [--config]`
 modules/*         one npm workspace per module (@clyndata/<name>)
 python/           optional Python modules (same contract over HTTP)
@@ -13,13 +14,15 @@ python/           optional Python modules (same contract over HTTP)
 
 | Module | Service name | Depends on | Status |
 | --- | --- | --- | --- |
-| gateway | – | (all local modules' routes) | HTTP server, router, /rpc, static frontend |
-| session-orchestrator | `session` | cache, config-store | anonymous dev sessions only |
-| content-delivery | `content` | cache, config-store, schema-mapping, data-connector | dataset & patient list, timeline stub |
+| *(runtime)* | `core`, `metrics`, `runtime` | – | data sources, connections + secret grants, metrics |
+| gateway | – | (all local modules' routes) | HTTP server, router, level check, /rpc, static frontend |
+| admin-console | – | – | own port, token auth, stats, masked config |
+| session-orchestrator | `session` | cache, config-store | superuser login, config mode / access levels |
+| content-delivery | `content` | cache, config-store, schema-mapping, data-connector | data sources, patient list, data definitions (validation) |
 | cache | `cache` | – | L1 LRU + single-flight; Redis L2 basic |
 | config-store | `config` | – | SQLite driver; PostgreSQL stub |
-| data-connector | `data` | config-store | sqlite adapter; pg / mssql / mysql stubs |
-| schema-mapping | `mapping` | config-store | profile loading, entity resolution |
+| data-connector | `data` | – (uses `core`) | kind `sql`: sqlite adapter; pg / mssql / mysql stubs |
+| schema-mapping | `mapping` | – (uses `core`) | profile loading, entity resolution |
 
 Run:
 

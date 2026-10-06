@@ -1,0 +1,67 @@
+{
+  "id": "patient-overview",
+  "label": "Patient overview",
+  "context": {
+    "patientid": { "type": "id", "required": true },
+    "caseid": { "type": "id" },
+    "timerange": { "type": "timerange", "default": { "from": "-24h", "to": "now" } }
+  },
+  "body": {
+    "type": "vbox",
+    "children": [
+      { "type": "view", "ref": "patient-nav" },
+      {
+        "type": "hbox",
+        "children": [
+          {
+            "type": "table",
+            "id": "cases",
+            "label": "Cases",
+            "layout": { "width": "280px" },
+            "data": { "def": "cases.byPatient", "params": { "patientid": "$context.patientid" } },
+            "publish": { "caseid": "row.case_id" }
+          },
+          {
+            "type": "tabs",
+            "layout": { "grow": 1 },
+            "children": [
+              {
+                "type": "tab",
+                "label": "Vitals",
+                "children": [
+                  {
+                    "type": "vbox",
+                    "children": [
+                      { "type": "view", "ref": "bp-plot", "context": { "timerange": { "from": "-72h", "to": "now" } } },
+                      {
+                        "type": "plot",
+                        "title": "Heart rate",
+                        "data": {
+                          "def": "vitals.hr",
+                          "params": { "patientid": "$context.patientid", "timerange": "$context.timerange" }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tab",
+                "label": "Imaging",
+                "children": [
+                  {
+                    "type": "table",
+                    "id": "studies",
+                    "data": { "def": "imaging.studies", "params": { "patientid": "$context.patientid" } },
+                    "publish": { "studyuid": "row.study_uid" }
+                  },
+                  { "type": "image", "visibleIf": "$context.studyuid", "data": { "def": "imaging.thumbnail", "params": { "studyuid": "$context.studyuid" } } }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

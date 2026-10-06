@@ -5,6 +5,7 @@
   --cd-muted: #64748b;
   --cd-border: #e2e8f0;
   --cd-accent: #0f766e;
+  --cd-config: #b45309;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--cd-text);
   background: var(--cd-bg);
@@ -18,6 +19,7 @@
     --cd-muted: #94a3b8;
     --cd-border: #1e293b;
     --cd-accent: #2dd4bf;
+    --cd-config: #fbbf24;
   }
 }
 

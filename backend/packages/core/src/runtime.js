@@ -2,6 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { createLogger } from './logger.js';
 import { ServiceRegistry } from './registry.js';
+import { Metrics } from './metrics.js';
+import { createCoreService } from './core-service.js';
 
 /** All modules shipped with clyndata, in a sensible default order. */
 export const KNOWN_MODULES = [
@@ -12,6 +14,7 @@ export const KNOWN_MODULES = [
   'session-orchestrator',
   'content-delivery',
   'gateway',
+  'admin-console',
 ];
 
 /**
@@ -30,6 +33,11 @@ export class Runtime {
     this.instanceId = `${config.instance?.name ?? 'clyndata'}-${randomUUID().slice(0, 8)}`;
     this.logger = createLogger(config.logging, { instance: this.instanceId });
     this.services = new ServiceRegistry(config.modules);
+    this.metrics = new Metrics();
+    this.startedAt = new Date();
+    // Core services exist before any module is initialized.
+    this.services.register('core', createCoreService({ config, configDir }));
+    this.services.register('metrics', this.metrics);
   }
 
   /** Module names to load in this process. */
@@ -68,7 +76,12 @@ export class Runtime {
     this.services.register('runtime', {
       modules: () => this.modules,
       health: () => this.health(),
-      info: () => ({ instanceId: this.instanceId, mode: this.config.mode, modules: moduleNames }),
+      info: () => ({
+        instanceId: this.instanceId,
+        mode: this.config.mode,
+        modules: moduleNames,
+        startedAt: this.startedAt.toISOString(),
+      }),
     });
     for (const mod of this.modules) await mod.start?.();
     this.logger.info('clyndata started', { mode: this.config.mode, modules: moduleNames });

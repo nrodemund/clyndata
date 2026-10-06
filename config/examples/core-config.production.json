@@ -1,0 +1,54 @@
+{
+  "instance": { "name": "clyndata-icu" },
+  "server": { "host": "0.0.0.0", "port": 8080 },
+  "mode": "standard",
+  "configStore": { "driver": "postgres", "url": { "env": "CLYNDATA_CONFIG_DB_URL" } },
+  "cache": { "l2": { "driver": "redis", "url": "redis://redis.internal:6379" } },
+  "auth": {
+    "superuser": { "name": "admin", "password": { "env": "CLYNDATA_SUPERUSER_PASSWORD" } },
+    "autoLogin": false
+  },
+  "admin": { "enabled": false },
+  "connections": {
+    "icu-mssql": {
+      "kind": "sql",
+      "dialect": "mssql",
+      "host": "dwh.hospital.local",
+      "database": "omop",
+      "user": "clyndata_ro",
+      "password": { "env": "CLYNDATA_ICU_DB_PASSWORD" },
+      "pool": { "min": 0, "max": 10 },
+      "statementTimeoutMs": 15000
+    },
+    "research-pg": {
+      "kind": "sql",
+      "dialect": "postgres",
+      "host": "research-db.hospital.local",
+      "database": "omop",
+      "user": "clyndata_ro",
+      "password": { "file": "secrets/research-db.password" }
+    },
+    "pacs-main": {
+      "kind": "dicomweb",
+      "url": "https://pacs.hospital.local/dicom-web",
+      "auth": { "type": "bearer", "token": { "env": "CLYNDATA_PACS_TOKEN" } },
+      "grants": ["pacs"]
+    }
+  },
+  "dataSources": {
+    "icu": {
+      "label": "ICU (OMOP)",
+      "connection": "icu-mssql",
+      "profile": "omop-cdm-5.4",
+      "schemas": { "cdm": "cdm", "vocabulary": "vocab" },
+      "readOnly": true
+    },
+    "research": {
+      "label": "Research (OMOP)",
+      "connection": "research-pg",
+      "profile": "omop-cdm-5.4",
+      "schemas": { "cdm": "cdm", "vocabulary": "cdm" }
+    },
+    "pacs": { "label": "Radiology PACS", "connection": "pacs-main", "profile": "dicom-study" }
+  }
+}

@@ -3,7 +3,7 @@
 **Status:** accepted
 
 ## Context
-Configuration (datasets, profiles, views, users) has to be stored
+Configuration (views, data definitions, departments, users) has to be stored
 persistently and edited at runtime. Single-node installs should not need a
 database server. Multi-node installs need one shared, consistent store.
 

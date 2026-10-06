@@ -30,7 +30,7 @@ await cache.wrap(key, { ttl: 60 }, () => load()); // get-or-load, single-flight
 Keys are namespaced and deterministic:
 
 ```
-cd:{configVersion}:{dataset}:{profile}:{view}:{scopeHash}:{paramsHash}
+cd:{configVersion}:{dataSource}:{definition|view}:{scopeHash}:{paramsHash}
 ```
 
 - `configVersion`: when the configuration changes, keys change too, so old

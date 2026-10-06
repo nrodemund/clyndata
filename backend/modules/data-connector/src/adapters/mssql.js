@@ -2,16 +2,16 @@
 
 /**
  * mssql adapter. Driver "mssql" is an optional peer dependency: npm install mssql
- * @param {any} ds
+ * @param {any} conn  resolved connection (credentials included)
  * @returns {Promise<import('../index.js').Adapter>}
  */
-export async function connect(ds) {
+export async function connect(conn) {
   try {
     await import('mssql');
   } catch {
-    throw new Error('Dataset "' + ds.id + '" uses dialect "mssql", which requires: npm install mssql');
+    throw new Error('Connection "' + conn.id + '" uses dialect "mssql", which requires: npm install mssql');
   }
-  // TODO: pool from ds.connection / ds.pool, read-only session, statement timeout (ds.statementTimeoutMs),
+  // TODO: pool from conn (host, database, user, password, pool), read-only session, statement timeout (conn.statementTimeoutMs),
   // parameter binding, dialect-specific paginate() and quoteIdent().
   throw new Error('mssql adapter not implemented yet');
 }

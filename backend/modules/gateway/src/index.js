@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, join, normalize } from 'node:path';
+import { levelAtLeast } from '@clyndata/core';
 import { createRouter } from './router.js';
 
 const MIME = {
@@ -75,15 +76,31 @@ export default function createGateway() {
     if (url.pathname.startsWith('/api/')) {
       const match = router.match(req.method ?? 'GET', url.pathname.slice(4));
       if (!match) return sendJson(res, 404, { error: 'not_found' });
-      const headers = req.headers;
-      if (!match.route.public) {
-        // TODO(M2): enforce sessions. In minimal mode the orchestrator accepts anonymous dev sessions.
-        const session = await ctx.services.get('session').validate(bearer(headers.authorization));
-        if (!session) return sendJson(res, 401, { error: 'unauthorized' });
+      const { route, params } = match;
+      const started = performance.now();
+      let failed = false;
+      try {
+        const headers = req.headers;
+        let session = null;
+        if (!route.public) {
+          session = await ctx.services.get('session').validate(bearer(headers.authorization));
+          if (!session) return sendJson(res, 401, { error: 'unauthorized' });
+          if (route.level && !levelAtLeast(session.activeLevel, route.level)) {
+            return sendJson(res, 403, { error: 'forbidden', requiredLevel: route.level });
+          }
+        }
+        const body = await readBody(req);
+        const result = await route.handler({ params, query: url.searchParams, body, headers, session });
+        return sendJson(res, 200, result);
+      } catch (err) {
+        // Errors with an explicit `status` are expected (400, 404, 501, ...); anything else is a 500.
+        const status = /** @type {any} */ (err).status ?? 500;
+        failed = status >= 500;
+        if (status === 500) throw err;
+        return sendJson(res, status, { error: /** @type {Error} */ (err).message });
+      } finally {
+        ctx.services.get('metrics').timing(`route.${route.method} ${route.path}`, performance.now() - started, failed);
       }
-      const body = await readBody(req);
-      const result = await match.route.handler({ params: match.params, query: url.searchParams, body, headers });
-      return sendJson(res, 200, result);
     }
 
     if (url.pathname.startsWith('/rpc/') && req.method === 'POST') {

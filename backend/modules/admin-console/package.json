@@ -1,0 +1,11 @@
+{
+  "name": "@clyndata/admin-console",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Optional backend admin console of the core process: basic config, profiling, statistics.",
+  "exports": { ".": "./src/index.js" },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}

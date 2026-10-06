@@ -5,7 +5,7 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'patients', component: () => import('@/views/PatientListView.vue') },
     {
-      path: '/datasets/:dataset/patients/:patientId',
+      path: '/datasources/:dataSource/patients/:patientId',
       name: 'patient',
       component: () => import('@/views/PatientView.vue'),
       props: true,

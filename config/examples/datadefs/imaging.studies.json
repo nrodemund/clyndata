@@ -1,0 +1,14 @@
+{
+  "id": "imaging.studies",
+  "label": "Imaging studies of a patient",
+  "dataSource": "pacs",
+  "params": { "patientid": { "type": "id", "required": true } },
+  "query": {
+    "qido": "studies",
+    "match": { "PatientID": "$patientid" },
+    "include": ["StudyDate", "ModalitiesInStudy", "StudyDescription"]
+  },
+  "result": {
+    "fields": { "study_uid": "StudyInstanceUID", "date": "StudyDate", "modality": "ModalitiesInStudy", "description": "StudyDescription" }
+  }
+}

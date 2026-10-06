@@ -1,0 +1,14 @@
+{
+  "id": "patient-nav",
+  "label": "Patient navigation bar",
+  "context": { "patientid": { "type": "id", "required": true } },
+  "body": {
+    "type": "nav",
+    "children": [
+      { "type": "label", "text": "Patient $context.patientid" },
+      { "type": "button", "icon": "chart", "label": "BP 7 days",
+        "action": { "open": "bp-plot", "as": "window", "context": { "timerange": { "from": "-7d", "to": "now" } }, "linked": true } },
+      { "type": "button", "icon": "lab", "label": "Lab", "action": { "open": "lab-flowsheet", "as": "window" } }
+    ]
+  }
+}

@@ -22,7 +22,8 @@ export default function createModule() {
     async health() { return { status: 'ok' }; },
 
     api: { /* service methods exposed to other modules */ },
-    routes: [ /* optional HTTP routes mounted by the gateway */ ],
+    routes: [ /* optional HTTP routes mounted by the gateway;
+                 { method, path, handler, public?, level? } — level = minimum active access level */ ],
   };
 }
 ```
@@ -33,36 +34,62 @@ export default function createModule() {
 | --- | --- |
 | `ctx.config` | the module's config section (`modules.<name>`) merged with defaults |
 | `ctx.globalConfig` | the full resolved configuration (read-only) |
-| `ctx.services` | service registry: `get(name)` returns a local or remote proxy |
+| `ctx.services` | service registry: `get(name)` returns a local or remote proxy; always contains `core`, `metrics` and `runtime` |
 | `ctx.logger` | structured logger with the module name attached |
 | `ctx.runtime` | runtime info: instance id, run mode, loaded modules |
 
 Lifecycle: the runtime orders modules by `dependsOn`, calls `init()` on all
 of them, then `start()`. On shutdown it calls `stop()` in reverse order.
 
+## Core services
+
+The runtime registers these services before any module starts:
+
+| Service | Purpose |
+| --- | --- |
+| `core` | named data sources and connections from the core config file; credentials only for granted modules (`connection(id, moduleName)`); masked config. See [core.md](core.md) |
+| `metrics` | `count(name)`, `timing(name, ms, error?)`, `snapshot()`, shown in the admin console |
+| `runtime` | instance info, loaded modules, aggregated health |
+
 ## Module overview
+
+| Module | Service | Status |
+| --- | --- | --- |
+| gateway | – | HTTP server, router, session + level check, `/rpc`, static frontend |
+| admin-console | – | own port, token auth, overview page, stats and masked config |
+| session-orchestrator | `session` | superuser login, autoLogin (minimal), config mode / levels |
+| content-delivery | `content` | data source & patient list, data definition endpoint (validation only) |
+| cache | `cache` | L1 LRU + single-flight; Redis L2 basic |
+| config-store | `config` | SQLite driver; PostgreSQL stub |
+| data-connector | `data` | connections of kind `sql`: sqlite works; pg / mssql / mysql stubs |
+| schema-mapping | `mapping` | profile loading, entity resolution per data source |
+| pacs *(planned)* | `pacs` | connections of kind `dicomweb`/`dimse` |
 
 ### gateway
 HTTP endpoint of **every** node, so it is always loaded, even with
-`--modules`. It owns the HTTP server, mounts the `routes` of all locally
-loaded modules under `/api`, answers `/rpc/<service>/<method>` calls from
-remote proxies, checks session tokens, applies rate
-limits and serves the built frontend (`frontend/dist`) in minimal mode. In
-production you can put the SPA on a CDN or reverse proxy instead.
+`--modules`. It owns the HTTP server and mounts the `routes` of all locally
+loaded modules under `/api`. For each route it checks the session and the
+required **active access level** (`route.level`). It also answers
+`/rpc/<service>/<method>` calls from remote proxies, records request timings,
+and serves the built frontend (`frontend/dist`) in minimal mode.
+
+### admin-console
+Optional web console of the **core process** on its own port, independent of
+the frontend. It provides basic config (masked) and profiling/statistics. See
+[admin-console.md](admin-console.md).
 
 ### session-orchestrator
-User sessions and authentication. Supports local users in the config store
-and OIDC/SAML later. Issues and validates session tokens, stores session
-state in the cache (L2 in multi-instance setups), and resolves a user's
-**permission scope**, i.e. which datasets, units and patients the user may
-see. The scope is part of every content cache key.
+Login, sessions and **access levels** (reader → superadmin). It handles
+entering and leaving **config mode**. By default there is a single superuser.
+Departments, further users and OIDC/LDAP come later. Sessions are stored in
+the cache (L2 in multi-instance setups). See [access-levels.md](access-levels.md).
 
 ### content-delivery
-Builds the **view payloads** the frontend renders: patient lists, patient
-header, timeline, flowsheet (vitals or labs grid), medication chart and
-documents. It is the only module that combines schema-mapping, data-connector
-and cache. It is stateless and CPU-light, so it is the main module to scale
-out.
+Serves the data that views display. Views read data only through **named data
+definitions** (`POST /api/data/:definition`). This module validates and binds
+the parameters, checks access, caches results, and runs the definition
+through schema-mapping and the module handling the data source's kind. It is
+stateless and the main module to scale out.
 
 ### cache
 Tiered cache service with `get`, `set`, `del`, `wrap(key, ttl, fn)` and
@@ -72,35 +99,42 @@ request coalescing, so concurrent misses on the same key trigger only one
 query. See [caching.md](caching.md).
 
 ### config-store
-Persistent, versioned configuration: datasets, connection definitions, active
-profile, view definitions, users and roles, UI settings. Drivers: **SQLite**
-(default, file in `config/`) and **PostgreSQL** (shared, for
-multi-instance setups). It exposes a config version so that other instances
-can detect changes and hot-reload.
+Persistent, versioned configuration edited in the frontend: views, data
+definitions, departments, users, UI settings. Drivers: **SQLite** (default,
+file in `config/`) and **PostgreSQL** (shared). A global config version lets
+instances detect changes and hot-reload.
 
 ### data-connector
-Connects to the **target dataset** through a dialect adapter
-(`mssql`, `postgres`, `mysql`, `sqlite`). It handles pooling, statement
-timeouts, read-only enforcement, parameter binding and paging. Native drivers
-load lazily, so you only install the driver you use. See
-[data-sources.md](data-sources.md).
+Handles connections of kind **`sql`** through dialect adapters (`mssql`,
+`postgres`, `mysql`, `sqlite`). It gets data sources and credentials from
+the `core` service, with one pool per connection. It handles statement
+timeouts, read-only enforcement, parameter binding and paging. Native
+drivers load lazily. See [data-sources.md](data-sources.md).
 
 ### schema-mapping
-Loads **data-model profiles** such as OMOP CDM 5.4 and translates the
-abstract clyndata view model (patient, encounter, observation, measurement,
-medication, …) into dialect-neutral query definitions. A profile is
-configuration (JSON) and can be extended or overridden per installation.
+Loads **data-model profiles** such as OMOP CDM 5.4 and resolves entities
+(patient, measurement, …) to physical tables and columns of a data source.
+Profiles are configuration (JSON) and can be overridden per data source.
+
+### Further kinds of data (e.g. PACS)
+A new kind of system becomes a new module that registers for a connection
+`kind` (for example `pacs` for `dicomweb`). It gets its connections from
+`core`, and executes data definitions whose `query` format fits that kind
+(for example QIDO searches). Frontend element types such as an `image`/DICOM
+viewer are added the same way, as plugins. Nothing in the core needs to
+change.
 
 ### Python modules (optional)
 These are for workloads that suit Python: analytics, scores (SOFA, APACHE),
 NLP on notes, ML. They implement the contract as a small HTTP service
-(`/health`, `/rpc/<method>`) and are registered in the config as remote
-modules. See `backend/python/README.md`.
+(`/health`, `/rpc/<service>/<method>`) and are registered as remote modules.
+See `backend/python/README.md`.
 
 ## Adding a module
 
 1. Copy `backend/modules/cache` as a template to `backend/modules/<name>`.
 2. Set `"name": "@clyndata/<name>"` in its `package.json`.
 3. Implement the factory in `src/index.js`.
-4. Add the module to `modules.enabled` in `config/clyndata.json`.
+4. Add it to `KNOWN_MODULES` (`backend/packages/core/src/runtime.js`) or list
+   it in `modules.enabled`.
 5. Document it in this file.

@@ -17,8 +17,7 @@ export default function createSchemaMapping() {
   return {
     name: 'schema-mapping',
     provides: 'mapping',
-    dependsOn: ['config-store'],
-
+    
     async init(c) {
       ctx = c;
       const dir = resolve(ctx.runtime.configDir, 'profiles');
@@ -41,17 +40,16 @@ export default function createSchemaMapping() {
       getProfile: (id) => profiles.get(id),
 
       /**
-       * Physical mapping of a view-model entity for a dataset, with the
-       * dataset's schema names substituted for the profile's schema roles.
-       * TODO(M1): merge per-installation overrides from config store "profiles/<datasetId>".
-       * @param {string} datasetId
+       * Physical mapping of an entity for a data source, with the data
+       * source's schema names substituted for the profile's schema roles.
+       * TODO(M1): merge per-installation overrides from config store "profiles/<dataSourceId>".
+       * @param {string} dataSourceId
        * @param {string} entity  e.g. "measurement"
        */
-      async resolveEntity(datasetId, entity) {
-        const ds = await ctx.services.get('config').get('datasets', datasetId);
-        if (!ds) throw new Error(`Unknown dataset "${datasetId}"`);
+      async resolveEntity(dataSourceId, entity) {
+        const ds = await ctx.services.get('core').dataSource(dataSourceId);
         const profile = profiles.get(ds.profile);
-        if (!profile) throw new Error(`Dataset "${datasetId}" uses unknown profile "${ds.profile}"`);
+        if (!profile) throw new Error(`Data source "${dataSourceId}" uses unknown profile "${ds.profile}"`);
         const def = profile.entities[entity];
         if (!def) throw new Error(`Profile "${profile.id}" has no entity "${entity}"`);
         const [role, table] = def.table.split('.');

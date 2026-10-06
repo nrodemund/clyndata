@@ -2,11 +2,12 @@
 
 ## Goals
 
-1. **Read-mostly clinical viewer.** clyndata shows data from an existing
-   clinical dataset. It does not own the clinical data, and the target
-   dataset is read-only by default.
-2. **Backend agnostic.** The storage engine (MSSQL, PostgreSQL, MySQL, SQLite)
-   and the data model (OMOP CDM, custom schemas) are configuration.
+1. **Read-mostly clinical viewer.** clyndata shows data from existing
+   clinical systems: one or more named **data sources** (OMOP databases, PACS,
+   …). It does not own the clinical data, and the sources are read-only.
+2. **Backend agnostic.** The kind of system (SQL, DICOMweb, …), the
+   engine (MSSQL, PostgreSQL, MySQL, SQLite) and the data model (OMOP CDM,
+   custom schemas) are configuration.
 3. **Fully modular.** Every capability is a module behind one contract.
    Modules can be replaced, removed or added.
 4. **Horizontal scalability.** Any module can run as several stateless
@@ -14,6 +15,25 @@
    and the config store (PostgreSQL).
 5. **Scalable complexity.** The minimal setup is one process with no external
    services. Every external dependency is opt-in.
+6. **Configured in the frontend.** Views are versioned JSON documents built
+   from modular elements. Privileged users edit them in the frontend, in an
+   explicitly entered config mode ([views.md](views.md),
+   [access-levels.md](access-levels.md)).
+
+## Core and modules
+
+The **core process** owns the core config file (connections, credentials,
+data sources, auth), the config store, the module registry and the optional
+**admin console**. Every other module runs inside the core process or
+connects to it. Modules receive configuration and, only if granted, the
+credentials of a connection from the core. See [core.md](core.md).
+
+```
+ frontend (Vue) ──/api──▶ gateway ──▶ session-orchestrator (levels, config mode)
+                                  └─▶ content-delivery ──▶ data definitions
+                                                          ├─▶ data-connector (kind sql) ──▶ OMOP DBs
+                                                          └─▶ pacs (kind dicomweb, planned) ──▶ PACS
+ admin console (own port) ──▶ core: registry, metrics, masked config
 
 ## High-level view
 
@@ -23,12 +43,12 @@
                 └───────────────┬────────────────────────────┘
                                 │ HTTPS  /api/*
                 ┌───────────────▼────────────────┐
-                │ gateway  (N instances, LB)     │  auth check, routing, rate limits
+                │ gateway  (N instances, LB)     │  session + access level check, routing
                 └───────┬───────────────┬────────┘
                         │               │
        ┌────────────────▼──┐   ┌────────▼─────────────┐
        │ session-          │   │ content-delivery     │  builds view payloads
-       │ orchestrator      │   │ (N instances)        │  (timeline, flowsheet…)
+       │ orchestrator      │   │ (N instances)        │  (data definitions)  
        └────────┬──────────┘   └───┬───────────┬──────┘
                 │                  │           │
                 │          ┌───────▼──┐   ┌────▼──────────┐
@@ -40,7 +60,7 @@
                 │                  │      └────┬──────────┘
                 │                  │           │
       ┌─────────▼──────┐     ┌─────▼────┐  ┌───▼──────────────┐
-      │ config-store   │     │ Redis    │  │ target dataset   │
+      │ config-store   │     │ Redis    │  │ data sources     │
       │ SQLite / PG    │     │(optional)│  │ (e.g. OMOP CDM)  │
       └────────────────┘     └──────────┘  └──────────────────┘
 ```
@@ -76,21 +96,24 @@ The runtime chooses the transport:
 
 So you can split a deployment by changing configuration only.
 
-## Request flow (example: open a patient timeline)
+## Request flow (example: a blood pressure plot in a patient view)
 
-1. The SPA calls `GET /api/patients/:id/timeline?from=…&to=…`.
-2. **gateway** validates the session token with **session-orchestrator**.
-   The result is cached, so this is usually an L1 hit.
-3. **gateway** forwards the request to **content-delivery**.
-4. **content-delivery** builds a cache key from the dataset, profile, view,
-   patient, time window and the user's permission scope, then checks
-   **cache**.
-5. On a miss, it asks **schema-mapping** for the queries of the view in the
-   active profile (for example OMOP `measurement`, `drug_exposure`,
-   `visit_occurrence`).
-6. **data-connector** runs the queries on the target dataset through the
-   dialect adapter, with pooling, timeouts and read-only access.
-7. The rows are mapped into the clyndata view model, cached, and returned.
+1. The frontend renders the `patient-overview` view. The embedded `bp-plot`
+   view binds `vitals.bp` to its context and calls
+   `POST /api/data/vitals.bp { params: { patientid, timerange } }`.
+2. **gateway** validates the session with **session-orchestrator** (a cache
+   hit, usually) and checks the route's required access level.
+3. **content-delivery** loads the data definition, validates and binds the
+   parameters, checks the user's departments and data-source grants, and
+   builds a cache key from the config version, data source, definition, scope
+   and parameters.
+4. On a cache miss, **schema-mapping** translates the definition's
+   profile-based query (OMOP `measurement`, concepts X/Y) for the data
+   source.
+5. The module handling the data source's kind runs it. For SQL that is
+   **data-connector**, using credentials it got from the core, with pooling,
+   timeouts and read-only access.
+6. The result is cached and returned as series or rows.
 
 ## State and scalability rules
 

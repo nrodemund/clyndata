@@ -1,0 +1,19 @@
+{
+  "id": "vitals.bp",
+  "label": "Blood pressure (systolic / diastolic)",
+  "dataSource": "icu",
+  "params": {
+    "patientid": { "type": "id", "required": true },
+    "timerange": { "type": "timerange", "default": { "from": "-24h", "to": "now" } }
+  },
+  "query": {
+    "entity": "measurement",
+    "where": { "concept": [3004249, 3012888] },
+    "patient": "$patientid",
+    "time": "$timerange"
+  },
+  "result": {
+    "series": "concept",
+    "fields": { "t": "time", "value": "value", "unit": "unit" }
+  }
+}

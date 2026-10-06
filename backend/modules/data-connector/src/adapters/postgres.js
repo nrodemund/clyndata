@@ -2,16 +2,16 @@
 
 /**
  * postgres adapter. Driver "pg" is an optional peer dependency: npm install pg
- * @param {any} ds
+ * @param {any} conn  resolved connection (credentials included)
  * @returns {Promise<import('../index.js').Adapter>}
  */
-export async function connect(ds) {
+export async function connect(conn) {
   try {
     await import('pg');
   } catch {
-    throw new Error('Dataset "' + ds.id + '" uses dialect "postgres", which requires: npm install pg');
+    throw new Error('Connection "' + conn.id + '" uses dialect "postgres", which requires: npm install pg');
   }
-  // TODO: pool from ds.connection / ds.pool, read-only session, statement timeout (ds.statementTimeoutMs),
+  // TODO: pool from conn (host, database, user, password, pool), read-only session, statement timeout (conn.statementTimeoutMs),
   // parameter binding, dialect-specific paginate() and quoteIdent().
   throw new Error('postgres adapter not implemented yet');
 }

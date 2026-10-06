@@ -1,6 +1,6 @@
 {
   "instance": { "name": "clyndata-local" },
-  "server": { "host": "0.0.0.0", "port": 8080 },
+  "server": { "host": "127.0.0.1", "port": 8080 },
   "mode": "minimal",
   "modules": {
     "enabled": ["*"],
@@ -16,5 +16,13 @@
     "l1": { "maxEntries": 10000, "ttlSeconds": 300 },
     "l2": { "driver": "none", "url": null }
   },
+  "auth": {
+    "superuser": { "name": "admin" },
+    "autoLogin": true,
+    "configModeIdleMinutes": 30
+  },
+  "admin": { "enabled": true, "host": "127.0.0.1", "port": 8090, "token": null },
+  "connections": {},
+  "dataSources": {},
   "logging": { "level": "info", "format": "pretty" }
 }

@@ -1,5 +1,6 @@
 // @ts-check
 import { resolve } from 'node:path';
+import { resolveSecret } from '@clyndata/core';
 
 /**
  * config-store: persistent, versioned configuration.
@@ -18,7 +19,7 @@ export default function createConfigStore() {
       const cfg = ctx.globalConfig.configStore ?? {};
       if (cfg.driver === 'postgres') {
         const { createPostgresDriver } = await import('./drivers/postgres.js');
-        driver = await createPostgresDriver(cfg.url);
+        driver = await createPostgresDriver(cfg.url && resolveSecret(cfg.url, { configDir: ctx.runtime.configDir }));
       } else {
         const { createSqliteDriver } = await import('./drivers/sqlite.js');
         driver = createSqliteDriver(resolve(ctx.runtime.configDir, cfg.file ?? 'clyndata.config.sqlite'));

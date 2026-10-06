@@ -3,6 +3,9 @@ export { loadConfig, DEFAULT_CONFIG } from './config.js';
 export { createLogger } from './logger.js';
 export { ServiceRegistry } from './registry.js';
 export { Runtime } from './runtime.js';
+export { ACCESS_LEVELS, isAccessLevel, levelAtLeast, normalLevel } from './access.js';
+export { resolveSecret, resolveSecrets, maskSecrets } from './secrets.js';
+export { Metrics } from './metrics.js';
 
 /**
  * @typedef {object} ModuleContext
@@ -17,8 +20,9 @@ export { Runtime } from './runtime.js';
  * @typedef {object} Route
  * @property {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} method
  * @property {string} path   path below /api, e.g. "/patients/:id"
- * @property {(req: { params: Record<string,string>, query: URLSearchParams, body: any, headers: Record<string, any> }) => Promise<any>} handler
+ * @property {(req: { params: Record<string,string>, query: URLSearchParams, body: any, headers: Record<string, any>, session: any }) => Promise<any>} handler
  * @property {boolean} [public] true = no session required
+ * @property {import('./access.js').AccessLevel} [level] minimum active access level (config mode)
  */
 
 /**

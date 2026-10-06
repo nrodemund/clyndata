@@ -3,19 +3,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 
 /**
- * SQLite adapter (built in). Opens the dataset file read-only.
- * Dataset: { dialect: "sqlite", connection: { file: "path/relative/to/config.sqlite" } }
- * Schemas such as "cdm" are attached under their role name, see `schemas`.
- * @param {any} ds
- * @param {string} configDir
+ * SQLite adapter (built in). Opens the database file read-only.
+ * Connection: { kind: "sql", dialect: "sqlite", file: "path/relative/to/config/dir.sqlite" }
+ * Schema roles of the data source (e.g. "cdm") are attached as aliases.
+ * @param {any} conn
+ * @param {{ schemas?: Record<string, string>, configDir: string }} opts
  * @returns {Promise<import('../index.js').Adapter>}
  */
-export async function connect(ds, configDir) {
-  const file = resolve(configDir, ds.connection.file);
+export async function connect(conn, { schemas, configDir }) {
+  const file = resolve(configDir, conn.file);
   const db = new DatabaseSync(file, { readOnly: true });
   // Profiles reference "<role>.<table>" (e.g. cdm.person). SQLite has no schemas,
   // so the file is attached once per schema role (attachments inherit read-only).
-  for (const role of Object.keys(ds.schemas ?? {})) {
+  for (const role of Object.keys(schemas ?? {})) {
     if (!/^[a-z_][a-z0-9_]*$/i.test(role)) throw new Error(`Invalid schema role "${role}"`);
     db.prepare(`ATTACH DATABASE ? AS ${role}`).run(file);
   }

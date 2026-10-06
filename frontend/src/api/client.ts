@@ -1,10 +1,22 @@
 // Typed client for the clyndata gateway (/api). The frontend only knows the
-// clyndata view model, never table names or SQL.
+// clyndata view model and named data definitions, never table names or SQL.
 
-export interface Dataset {
+export type AccessLevel = 'reader' | 'user' | 'editor' | 'admin' | 'superadmin';
+export const ACCESS_LEVELS: AccessLevel[] = ['reader', 'user', 'editor', 'admin', 'superadmin'];
+
+export interface Session {
+  user: string;
+  maxLevel: AccessLevel;
+  activeLevel: AccessLevel;
+  configMode: boolean;
+}
+
+export interface DataSource {
   id: string;
   label: string;
   profile: string;
+  kind?: string;
+  managedBy: 'file' | 'store';
 }
 
 export interface PatientListItem {
@@ -41,15 +53,18 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return res.json() as Promise<T>;
 }
 
+const enc = encodeURIComponent;
+
 export const api = {
   health: () => request<Health>('GET', '/health'),
-  login: (user?: string) => request<{ token: string; user: string }>('POST', '/session', { user }),
-  datasets: () => request<Dataset[]>('GET', '/datasets'),
-  patients: (dataset: string, limit = 50, offset = 0) =>
-    request<Page<PatientListItem>>('GET', `/datasets/${encodeURIComponent(dataset)}/patients?limit=${limit}&offset=${offset}`),
-  timeline: (dataset: string, patientId: string) =>
-    request<{ patientId: string; tracks: unknown[] }>(
-      'GET',
-      `/datasets/${encodeURIComponent(dataset)}/patients/${encodeURIComponent(patientId)}/timeline`,
-    ),
+  /** Without credentials this only works with auth.autoLogin (minimal mode). */
+  login: (user?: string, password?: string) =>
+    request<Session & { token: string }>('POST', '/session', user ? { user, password } : {}),
+  /** Enter config mode at `level`, or leave it with `null`. */
+  setMode: (level: AccessLevel | null) => request<Session>('POST', '/session/mode', { level }),
+  dataSources: () => request<DataSource[]>('GET', '/datasources'),
+  patients: (dataSource: string, limit = 50, offset = 0) =>
+    request<Page<PatientListItem>>('GET', `/datasources/${enc(dataSource)}/patients?limit=${limit}&offset=${offset}`),
+  data: <T = unknown>(definition: string, params: Record<string, unknown>) =>
+    request<T>('POST', `/data/${enc(definition)}`, { params }),
 };
