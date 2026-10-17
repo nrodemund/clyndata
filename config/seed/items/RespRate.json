@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "RespRate",
+  "extends": "GenericVitalSignal",
+  "label": "Respiratory rate",
+  "params": {
+    "conceptId": {
+      "value": 3024171
+    }
+  },
+  "filters": [
+    {
+      "min": 0,
+      "max": 80
+    }
+  ],
+  "display": {
+    "color": "#0891b2",
+    "unit": "/min"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "HeartRate",
+  "extends": "GenericVitalSignal",
+  "label": "Heart rate",
+  "params": {
+    "conceptId": {
+      "value": 3027018
+    }
+  },
+  "filters": [
+    {
+      "min": 10,
+      "max": 300
+    }
+  ],
+  "display": {
+    "color": "#16a34a",
+    "unit": "/min"
+  }
+}

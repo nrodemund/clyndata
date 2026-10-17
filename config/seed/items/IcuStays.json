@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "IcuStays",
+  "category": "patient",
+  "label": "ICU stays",
+  "datatype": "table",
+  "contextType": "patient",
+  "read": {
+    "kind": "sql",
+    "sql": "SELECT visit_occurrence_id AS stay, visit_start_datetime AS admitted, visit_end_datetime AS discharged FROM {{cdm}}.visit_occurrence WHERE person_id = :patientid ORDER BY visit_start_datetime DESC",
+    "bind": {
+      "patientid": "$context.patientid"
+    },
+    "timeColumns": [
+      "admitted",
+      "discharged"
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "BodyTemperature",
+  "extends": "GenericVitalSignal",
+  "label": "Body temperature",
+  "params": {
+    "conceptId": {
+      "value": 3020891
+    }
+  },
+  "filters": [
+    {
+      "min": 80,
+      "max": 115
+    }
+  ],
+  "transforms": [
+    {
+      "lang": "js",
+      "code": "// The demo source delivers °F; convert to °C with one decimal.\nreturn data.map(([t, v]) => [t, v === null ? null : Math.round(((v - 32) / 1.8) * 10) / 10]);"
+    }
+  ],
+  "display": {
+    "color": "#f59e0b",
+    "unit": "°C",
+    "normalRange": [
+      36,
+      38
+    ],
+    "axis": "right"
+  },
+  "tests": [
+    {
+      "name": "converts °F to °C and drops implausible values",
+      "fixture": {
+        "rows": [
+          {
+            "time": "2026-01-01 00:00:00",
+            "value": 98.6
+          },
+          {
+            "time": "2026-01-01 01:00:00",
+            "value": 2
+          }
+        ]
+      },
+      "expect": {
+        "equals": [
+          [
+            "2026-01-01T00:00:00.000Z",
+            37
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@
 export async function createRedisStore(cfg, logger) {
   let Redis;
   try {
+    // @ts-ignore optional peer dependency without bundled types
     ({ default: Redis } = await import('ioredis'));
   } catch {
     throw new Error('cache.l2.driver = "redis" requires the "ioredis" package: npm install ioredis');

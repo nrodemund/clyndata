@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clyndata.org/schemas/item.schema.json",
+  "title": "clyndata item",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[A-Za-z][\\w.-]{0,127}$" },
+    "extends": { "type": "string", "pattern": "^[A-Za-z][\\w.-]{0,127}$" },
+    "abstract": { "type": "boolean" },
+    "label": { "type": "string" },
+    "description": { "type": "string" },
+    "category": { "type": "string" },
+    "datatype": { "type": "string" },
+    "contextType": { "type": "string" },
+    "dataSource": { "type": "string" },
+    "metadata": { "type": "object" },
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": { "enum": ["integer", "number", "string", "boolean", "datetime", "json"] },
+          "required": { "type": "boolean" },
+          "overridable": { "type": "boolean" },
+          "value": {},
+          "default": {},
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "read": { "$ref": "#/$defs/operation" },
+    "write": { "$ref": "#/$defs/operation" },
+    "filters": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": false, "properties": { "min": { "type": "number" }, "max": { "type": "number" } } }
+    },
+    "transforms": { "type": "array", "items": { "$ref": "#/$defs/code" } },
+    "postprocess": { "type": "array", "items": { "$ref": "#/$defs/code" } },
+    "trust": { "enum": ["sandboxed", "trusted"] },
+    "produces": { "type": "boolean" },
+    "display": { "type": "object" },
+    "cache": {
+      "anyOf": [
+        { "const": false },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "ttlSeconds": { "type": "integer", "minimum": 1 }, "timeQuantumSeconds": { "type": "integer", "minimum": 1 } }
+        }
+      ]
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxRows": { "type": "integer", "minimum": 1 },
+        "maxPoints": { "type": "integer", "minimum": 10 }
+      }
+    },
+    "audit": { "type": "boolean" },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "fixture": { "type": "object", "properties": { "rows": { "type": "array" }, "value": {} } },
+          "params": { "type": "object" },
+          "context": { "type": "object" },
+          "expect": { "type": "object", "properties": { "equals": {} } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "sql": { "type": "string" },
+        "code": { "type": "string" },
+        "bind": { "type": "object", "additionalProperties": true },
+        "result": { "type": "object", "additionalProperties": { "type": "string" } },
+        "timeColumns": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lang", "code"],
+      "properties": { "lang": { "const": "js" }, "code": { "type": "string" }, "trust": { "enum": ["sandboxed", "trusted"] } }
+    }
+  }
+}

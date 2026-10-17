@@ -40,6 +40,16 @@ export default function createSchemaMapping() {
       getProfile: (id) => profiles.get(id),
 
       /**
+       * Types of context keys for a data source: profile `contextKeys`, overridden by
+       * the data source's `contextKeys` (docs/access-control.md#typed-keys).
+       * @param {string} dataSourceId
+       */
+      async contextKeyTypes(dataSourceId) {
+        const ds = await ctx.services.get('core').dataSource(dataSourceId);
+        return { ...(profiles.get(ds.profile)?.contextKeys ?? {}), ...(ds.contextKeys ?? {}) };
+      },
+
+      /**
        * Physical mapping of an entity for a data source, with the data
        * source's schema names substituted for the profile's schema roles.
        * TODO(M1): merge per-installation overrides from config store "profiles/<dataSourceId>".

@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/view.schema.json",
+  "id": "GenericPlotView[uPlot]",
+  "abstract": true,
+  "label": "Generic plot (uPlot)",
+  "description": "Time-series plot rendered with uPlot. Derive a view and set title, traces and options.",
+  "contextType": "patient",
+  "context": {
+    "dataSource": {
+      "type": "string",
+      "required": true
+    },
+    "patientid": {
+      "type": "id",
+      "required": true
+    },
+    "timerange": {
+      "type": "timerange",
+      "default": {
+        "from": "-24h",
+        "to": "now"
+      }
+    }
+  },
+  "reloadSeconds": 60,
+  "body": {
+    "type": "plot",
+    "renderer": "uplot",
+    "title": "",
+    "load": "onLoad",
+    "options": {
+      "height": 320,
+      "legend": true,
+      "axes": {
+        "left": {
+          "label": ""
+        },
+        "right": {
+          "label": ""
+        }
+      }
+    },
+    "traces": []
+  }
+}

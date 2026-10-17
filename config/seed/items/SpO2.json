@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "SpO2",
+  "extends": "GenericVitalSignal",
+  "label": "Oxygen saturation",
+  "params": {
+    "conceptId": {
+      "value": 40762499
+    }
+  },
+  "filters": [
+    {
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "display": {
+    "color": "#2563eb",
+    "unit": "%"
+  }
+}

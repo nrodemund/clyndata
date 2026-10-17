@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/view.schema.json",
+  "id": "VitalsPlot",
+  "extends": "GenericPlotView[uPlot]",
+  "label": "Vitals (uPlot)",
+  "body": {
+    "title": "Vitals",
+    "options": {
+      "axes": {
+        "left": {
+          "label": "mmHg · /min"
+        },
+        "right": {
+          "label": "°C · ml"
+        }
+      }
+    },
+    "traces": [
+      {
+        "key": "sys",
+        "item": "RR_Art_Syst"
+      },
+      {
+        "key": "dia",
+        "item": "RR_Art_Dia",
+        "style": {
+          "connectTo": "sys"
+        }
+      },
+      {
+        "key": "hr",
+        "item": "HeartRate"
+      },
+      {
+        "key": "temp",
+        "item": "BodyTemperature",
+        "axis": "right"
+      },
+      {
+        "key": "urine",
+        "item": "Urine",
+        "axis": "right"
+      }
+    ]
+  }
+}

@@ -72,7 +72,7 @@ function createRemoteProxy(name, baseUrl, token) {
             body: JSON.stringify({ args }),
           });
           if (!res.ok) throw new Error(`Remote ${name}.${method} failed: HTTP ${res.status}`);
-          const { result } = await res.json();
+          const { result } = /** @type {any} */ (await res.json());
           return result;
         };
       },

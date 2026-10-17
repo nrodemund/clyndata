@@ -56,24 +56,36 @@ function mergeParams(base, child) {
 
 /**
  * Check whether `level` may save `doc` (a child of `parent`, or a root item).
+ * Admins may change everything except code: code fields and parameter specs must
+ * be absent or unchanged compared with `previous` (the latest published version).
  * Returns null if allowed, else the reason.
  * @param {Record<string, any>} doc       item document to be saved
  * @param {Record<string, any> | null} parent  resolved parent item (null for root items)
  * @param {string} level  active access level of the author
+ * @param {Record<string, any> | null} [previous]  latest published version of this item
  */
-export function checkAuthoring(doc, parent, level) {
+export function checkAuthoring(doc, parent, level, previous = null) {
   if (levelAtLeast(level, 'superadmin')) return null;
   if (!levelAtLeast(level, 'admin')) return 'items can only be edited by admins and superadmins';
-  if (!parent) return 'only superadmins can create root items (they contain code)';
+  if (!parent && !previous) return 'only superadmins can create root items (they contain code)';
+  const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) => JSON.stringify(a) === JSON.stringify(b);
   for (const field of CODE_FIELDS) {
-    if (field in doc) return `only superadmins can set "${field}" (code)`;
+    if ((field in doc || (previous && field in previous)) && !same(doc[field], previous?.[field])) {
+      return `only superadmins can change "${field}" (code)`;
+    }
+  }
+  if (!parent) {
+    // Root item edited by an admin: parameter specs are code-level too.
+    return same(doc.params, previous?.params) ? null : 'only superadmins can change parameters of root items';
   }
   for (const [name, spec] of Object.entries(doc.params ?? {})) {
     const base = parent.params?.[name];
     if (!base) return `parameter "${name}" is not declared by the parent`;
-    if (base.overridable === false) return `parameter "${name}" is not overridable`;
-    const extra = Object.keys(spec).filter((k) => k !== 'value' && k !== 'default');
+    const prevSpec = previous?.params?.[name] ?? {};
+    const extra = Object.keys(spec).filter((k) => k !== 'value' && k !== 'default' && !same(spec[k], prevSpec[k]));
     if (extra.length) return `admins may only set value/default of parameter "${name}"`;
+    const changed = !same(spec.value, prevSpec.value) || !same(spec.default, prevSpec.default);
+    if (changed && base.overridable === false) return `parameter "${name}" is not overridable`;
   }
   return null;
 }

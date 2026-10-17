@@ -7,6 +7,7 @@
  */
 export async function connect(conn) {
   try {
+    // @ts-ignore optional peer dependency without bundled types
     await import('mysql2');
   } catch {
     throw new Error('Connection "' + conn.id + '" uses dialect "mysql", which requires: npm install mysql2');

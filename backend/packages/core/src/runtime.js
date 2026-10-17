@@ -53,8 +53,9 @@ export class Runtime {
     return withGateway.filter((/** @type {string} */ n) => !this.config.modules?.[n]?.url);
   }
 
-  async load() {
-    const names = this.enabledModuleNames();
+  /** @param {string[]} [only]  load exactly these modules (CLI tasks), without the gateway */
+  async load(only) {
+    const names = only ?? this.enabledModuleNames();
     for (const name of names) {
       const mod = await import(`@clyndata/${name}`);
       this.modules.push(mod.default());

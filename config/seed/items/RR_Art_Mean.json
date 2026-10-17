@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "RR_Art_Mean",
+  "extends": "GenericVitalSignal",
+  "label": "Arterial blood pressure, mean",
+  "params": {
+    "conceptId": {
+      "value": 3027598
+    }
+  },
+  "filters": [
+    {
+      "min": 0,
+      "max": 250
+    }
+  ],
+  "display": {
+    "color": "#f87171",
+    "unit": "mmHg",
+    "line": "dashed"
+  }
+}

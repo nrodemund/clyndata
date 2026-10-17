@@ -35,7 +35,7 @@ export function narrow(grant, request, resolveTime) {
   const out = { ...grant.keys };
   for (const key of type.keys) {
     if (request[key] !== undefined && String(request[key]) !== String(grant.keys[key])) {
-      throw Object.assign(new Error(`Context key "${key}" differs from the granted context`), { status: 403 });
+      throw Object.assign(new Error(`Context key "${key}" differs from the granted context`), { status: 403, code: 'context_expansion' });
     }
   }
   for (const key of type.narrowing) {
@@ -45,7 +45,7 @@ export function narrow(grant, request, resolveTime) {
   if (bound) {
     const req = out.timerange ?? bound;
     const [from, to, bFrom, bTo] = [req.from, req.to, bound.from, bound.to].map((t) => Date.parse(resolveTime(t)));
-    if (from < bFrom || to > bTo) throw Object.assign(new Error('Time range exceeds the granted time range'), { status: 403 });
+    if (from < bFrom || to > bTo) throw Object.assign(new Error('Time range exceeds the granted time range'), { status: 403, code: 'context_expansion' });
     out.timerange = req;
   }
   return out;

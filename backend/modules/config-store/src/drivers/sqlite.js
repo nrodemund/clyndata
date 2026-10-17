@@ -10,6 +10,10 @@ import { SCHEMA } from '../schema.js';
  * @property {() => Promise<number>} version
  * @property {() => Promise<Record<string, number>>} epochs  cache domain epochs (docs/caching.md)
  * @property {(domain: string) => Promise<number>} bumpEpoch
+ * @property {(key: string) => Promise<any>} stateGet
+ * @property {(key: string, value: any, ttlSeconds: number) => Promise<void>} stateSet
+ * @property {(key: string) => Promise<void>} stateDel
+ * @property {() => Promise<number>} stateSweep  removes expired entries, returns count
  * @property {() => Promise<void>} close
  */
 
@@ -46,6 +50,13 @@ export function createSqliteDriver(file) {
     return Number(/** @type {any} */ (epochStmt.get(`epoch:${domain}`)).value);
   };
 
+  const stateGetStmt = db.prepare('SELECT value_json FROM state_entries WHERE key = ? AND expires_at > ?');
+  const stateSetStmt = db.prepare(
+    'INSERT INTO state_entries (key, value_json, expires_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, expires_at = excluded.expires_at',
+  );
+  const stateDelStmt = db.prepare('DELETE FROM state_entries WHERE key = ?');
+  const stateSweepStmt = db.prepare('DELETE FROM state_entries WHERE expires_at <= ?');
+
   const currentVersion = () => Number(/** @type {any} */ (versionStmt.get()).value);
 
   return {
@@ -79,6 +90,19 @@ export function createSqliteDriver(file) {
     },
     async bumpEpoch(domain) {
       return bumpEpoch(domain);
+    },
+    async stateGet(key) {
+      const row = /** @type {any} */ (stateGetStmt.get(key, Date.now()));
+      return row ? JSON.parse(row.value_json) : undefined;
+    },
+    async stateSet(key, value, ttlSeconds) {
+      stateSetStmt.run(key, JSON.stringify(value), Date.now() + ttlSeconds * 1000);
+    },
+    async stateDel(key) {
+      stateDelStmt.run(key);
+    },
+    async stateSweep() {
+      return Number(stateSweepStmt.run(Date.now()).changes);
     },
     async close() {
       db.close();

@@ -1,0 +1,100 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/view.schema.json",
+  "id": "PatientOverview",
+  "label": "Patient overview",
+  "contextType": "patient",
+  "context": {
+    "dataSource": {
+      "type": "string",
+      "required": true
+    },
+    "patientid": {
+      "type": "id",
+      "required": true
+    },
+    "timerange": {
+      "type": "timerange",
+      "default": {
+        "from": "-24h",
+        "to": "now"
+      }
+    }
+  },
+  "body": {
+    "type": "vbox",
+    "children": [
+      {
+        "type": "hbox",
+        "children": [
+          {
+            "type": "table",
+            "label": "Patient",
+            "layout": {
+              "width": "320px"
+            },
+            "traces": [
+              {
+                "key": "demo",
+                "item": "PatientDemographics"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "label": "ICU stays",
+            "layout": {
+              "grow": 1
+            },
+            "traces": [
+              {
+                "key": "stays",
+                "item": "IcuStays"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "tabs",
+        "children": [
+          {
+            "type": "tab",
+            "label": "Vitals (uPlot)",
+            "children": [
+              {
+                "type": "view",
+                "ref": "VitalsPlot"
+              }
+            ]
+          },
+          {
+            "type": "tab",
+            "label": "Vitals (Plotly)",
+            "children": [
+              {
+                "type": "view",
+                "ref": "VitalsPlot[plotly]"
+              }
+            ]
+          },
+          {
+            "type": "tab",
+            "label": "Respiration",
+            "children": [
+              {
+                "type": "view",
+                "ref": "RespirationPlot",
+                "context": {
+                  "timerange": {
+                    "from": "-72h",
+                    "to": "now"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

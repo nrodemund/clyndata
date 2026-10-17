@@ -1,11 +1,24 @@
 {
-  "instance": { "name": "clyndata-local" },
-  "server": { "host": "127.0.0.1", "port": 8080 },
+  "$schema": "../backend/packages/core/src/schemas/core-config.schema.json",
+  "instance": {
+    "name": "clyndata-local"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  },
   "mode": "minimal",
   "modules": {
-    "enabled": ["*"],
-    "gateway": { "serveFrontend": true, "frontendDist": "../frontend/dist" },
-    "content-delivery": { "maxConcurrentQueries": 16 }
+    "enabled": [
+      "*"
+    ],
+    "gateway": {
+      "serveFrontend": true,
+      "frontendDist": "../frontend/dist"
+    },
+    "content-delivery": {
+      "maxConcurrentQueries": 16
+    }
   },
   "configStore": {
     "driver": "sqlite",
@@ -13,16 +26,58 @@
     "url": null
   },
   "cache": {
-    "l1": { "maxEntries": 10000, "ttlSeconds": 300 },
-    "l2": { "driver": "none", "url": null }
+    "l1": {
+      "maxEntries": 10000,
+      "ttlSeconds": 300
+    },
+    "l2": {
+      "driver": "none",
+      "url": null
+    }
   },
   "auth": {
-    "superuser": { "name": "admin" },
+    "superuser": {
+      "name": "admin"
+    },
     "autoLogin": true,
     "configModeIdleMinutes": 30
   },
-  "admin": { "enabled": true, "host": "127.0.0.1", "port": 8090, "token": null },
-  "connections": {},
-  "dataSources": {},
-  "logging": { "level": "info", "format": "pretty" }
+  "admin": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8090,
+    "token": null
+  },
+  "connections": {
+    "demo-sqlite": {
+      "kind": "sql",
+      "dialect": "sqlite",
+      "file": "../data/demo-omop.sqlite"
+    }
+  },
+  "dataSources": {
+    "demo": {
+      "label": "Demo ICU (synthetic OMOP)",
+      "connection": "demo-sqlite",
+      "profile": "omop-cdm-5.4",
+      "schemas": {
+        "cdm": "cdm"
+      },
+      "timezone": "Europe/Berlin"
+    }
+  },
+  "seed": {
+    "dir": "seed",
+    "mode": "missing"
+  },
+  "limits": {
+    "maxRows": 100000,
+    "statementTimeoutMs": 15000,
+    "maxResultBytes": 20971520,
+    "maxPoints": 5000
+  },
+  "logging": {
+    "level": "info",
+    "format": "pretty"
+  }
 }

@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clyndata.org/schemas/core-config.schema.json",
+  "title": "clyndata core config file (config/clyndata.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "instance": { "type": "object", "additionalProperties": false, "properties": { "name": { "type": "string", "pattern": "^[\\w.-]{1,64}$" } } },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "tls": { "$ref": "#/$defs/tls" }
+      }
+    },
+    "mode": { "enum": ["minimal", "standard", "distributed"] },
+    "modules": {
+      "type": "object",
+      "properties": { "enabled": { "type": "array", "items": { "type": "string" } } },
+      "additionalProperties": { "type": "object" }
+    },
+    "configStore": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "driver": { "enum": ["sqlite", "postgres"] },
+        "file": { "type": "string" },
+        "url": { "$ref": "#/$defs/secret" }
+      }
+    },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "l1": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "maxEntries": { "type": "integer", "minimum": 100 }, "ttlSeconds": { "type": "integer", "minimum": 1 } }
+        },
+        "l2": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "driver": { "enum": ["none", "redis"] }, "url": { "$ref": "#/$defs/secret" } }
+        },
+        "epochPollSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "superuser": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "name": { "type": "string", "minLength": 1 }, "password": { "$ref": "#/$defs/secret" } }
+        },
+        "autoLogin": { "type": "boolean" },
+        "configModeIdleMinutes": { "type": "integer", "minimum": 1 },
+        "sessionTtlSeconds": { "type": "integer", "minimum": 60 },
+        "grantTtlSeconds": { "type": "integer", "minimum": 60 }
+      }
+    },
+    "admin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "token": { "$ref": "#/$defs/secret" },
+        "tls": { "$ref": "#/$defs/tls" }
+      }
+    },
+    "internal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enabled": { "type": "boolean" }, "token": { "$ref": "#/$defs/secret" } }
+    },
+    "executors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trusted": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "enabled": { "type": "boolean" }, "items": { "type": "array", "items": { "type": "string" } } }
+        }
+      }
+    },
+    "audit": { "type": "object", "additionalProperties": false, "properties": { "file": { "type": ["string", "null"] } } },
+    "limits": {
+      "description": "Defaults for every item query; items and data sources may lower them.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxRows": { "type": "integer", "minimum": 1 },
+        "statementTimeoutMs": { "type": "integer", "minimum": 100 },
+        "maxResultBytes": { "type": "integer", "minimum": 1024 },
+        "maxPoints": { "type": "integer", "minimum": 10 }
+      }
+    },
+    "seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": { "type": ["string", "null"], "description": "folder with items/, views/, datatypes/ (relative to the config dir)" },
+        "mode": { "enum": ["missing", "overwrite", "off"] }
+      }
+    },
+    "connections": { "type": "object", "additionalProperties": { "$ref": "#/$defs/connection" } },
+    "dataSources": { "type": "object", "additionalProperties": { "$ref": "#/$defs/dataSource" } },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": { "enum": ["trace", "debug", "info", "warn", "error", "silent"] },
+        "format": { "enum": ["pretty", "json"] }
+      }
+    }
+  },
+  "$defs": {
+    "secret": {
+      "description": "Literal (development only), { \"env\": NAME } or { \"file\": path }.",
+      "anyOf": [
+        { "type": ["string", "null"] },
+        { "type": "object", "additionalProperties": false, "required": ["env"], "properties": { "env": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["file"], "properties": { "file": { "type": "string" } } }
+      ]
+    },
+    "tls": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cert": { "$ref": "#/$defs/secret" },
+            "key": { "$ref": "#/$defs/secret" },
+            "ca": { "$ref": "#/$defs/secret" },
+            "requestClientCert": { "type": "boolean" },
+            "required": { "type": "boolean" },
+            "rejectUnauthorized": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "connection": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "dialect": { "enum": ["sqlite", "postgres", "mssql", "mysql"] },
+        "file": { "type": "string" },
+        "host": { "type": "string" },
+        "port": { "type": "integer" },
+        "database": { "type": "string" },
+        "user": { "type": "string" },
+        "password": { "$ref": "#/$defs/secret" },
+        "url": { "type": "string" },
+        "auth": { "type": "object" },
+        "grants": { "type": "array", "items": { "type": "string" } },
+        "writable": { "type": "boolean" },
+        "tls": { "$ref": "#/$defs/tls" },
+        "pool": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "min": { "type": "integer", "minimum": 0 }, "max": { "type": "integer", "minimum": 1 }, "idleMs": { "type": "integer" } }
+        },
+        "statementTimeoutMs": { "type": "integer", "minimum": 100 },
+        "maxRows": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "dataSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connection"],
+      "properties": {
+        "label": { "type": "string" },
+        "connection": { "type": "string" },
+        "profile": { "type": "string" },
+        "schemas": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^[A-Za-z_][\\w]*$" } },
+        "readOnly": { "type": "boolean" },
+        "timezone": { "type": "string", "description": "IANA time zone of timestamps stored without zone (default UTC)" },
+        "contextKeys": {
+          "description": "Types of context keys in this data source (override the profile).",
+          "type": "object",
+          "additionalProperties": { "enum": ["integer", "string", "uid"] }
+        }
+      }
+    }
+  }
+}

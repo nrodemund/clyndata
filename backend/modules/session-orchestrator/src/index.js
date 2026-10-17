@@ -1,6 +1,6 @@
 // @ts-check
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { isAccessLevel, levelAtLeast, normalLevel, resolveSecret, resolveTime } from '@clyndata/core';
+import { isAccessLevel, levelAtLeast, normalLevel, resolveSecret, resolveTime, coerceKey, DEFAULT_KEY_TYPES, httpError } from '@clyndata/core';
 import { CONTEXT_TYPES, narrow } from './context-types.js';
 
 /**
@@ -15,9 +15,64 @@ export default function createSessionOrchestrator() {
   /** @type {{ name: string, hash: string }} */
   let superuser;
   let autoLogin = false;
-  const SESSION_TTL = 8 * 3600;
-
+  let sessionTtl = 8 * 3600;
   let grantTtl = 8 * 3600;
+
+  /**
+   * Sessions and grants live in the config store's state table: never evicted by
+   * cached data, survive restarts, shared between instances (PostgreSQL). A short
+   * local memo avoids a database round trip on every request.
+   */
+  const MEMO_MS = 2000;
+  /** @type {Map<string, { value: any, until: number }>} */
+  const memo = new Map();
+  const state = {
+    /** @param {string} key */
+    async get(key) {
+      const hit = memo.get(key);
+      if (hit && hit.until > Date.now()) return hit.value;
+      const value = (await ctx.services.get('config').stateGet(key)) ?? null;
+      memo.set(key, { value, until: Date.now() + MEMO_MS });
+      if (memo.size > 10000) memo.delete(/** @type {string} */ (memo.keys().next().value));
+      return value;
+    },
+    /** @param {string} key @param {any} value @param {number} ttl */
+    async set(key, value, ttl) {
+      await ctx.services.get('config').stateSet(key, value, ttl);
+      memo.set(key, { value, until: Date.now() + MEMO_MS });
+    },
+    /** @param {string} key */
+    async del(key) {
+      await ctx.services.get('config').stateDel(key);
+      memo.delete(key);
+    },
+  };
+
+  /**
+   * Type and validate the keys of a context (docs/access-control.md#typed-keys).
+   * @param {string} type  context type
+   * @param {Record<string, any>} keys
+   * @param {boolean} requireKnownDataSource
+   */
+  async function typedKeys(type, keys, requireKnownDataSource) {
+    const dataSource = keys?.dataSource;
+    if (typeof dataSource !== 'string' || !dataSource) throw httpError(400, 'invalid_context_key', 'Context key "dataSource" is required');
+    let declared = {};
+    try {
+      declared = await ctx.services.get('mapping').contextKeyTypes(dataSource);
+    } catch (err) {
+      if (requireKnownDataSource) throw err;
+    }
+    /** @type {Record<string, any>} */
+    const out = { dataSource };
+    for (const key of CONTEXT_TYPES[type].keys) {
+      if (key === 'dataSource') continue;
+      if (keys[key] === undefined || keys[key] === null) throw httpError(400, 'invalid_context_key', `Context key "${key}" is required for type "${type}"`);
+      const keyType = /** @type {any} */ (declared)[key] ?? /** @type {any} */ (DEFAULT_KEY_TYPES)[key] ?? 'string';
+      out[key] = coerceKey(keyType, keys[key], key);
+    }
+    return out;
+  }
 
   /**
    * Grant policy per context type. Skeleton: every authenticated user is granted,
@@ -41,13 +96,13 @@ export default function createSessionOrchestrator() {
     const grant = {
       id,
       type: request.type,
-      keys: Object.fromEntries(CONTEXT_TYPES[request.type].keys.map((k) => [k, request.keys[k]])),
+      keys: request.keys, // already typed by typedKeys()
       bounds: request.bounds ?? null,
       parent: parentId,
       user: session.user,
       expiresAt: new Date(Date.now() + grantTtl * 1000).toISOString(),
     };
-    await ctx.services.get('cache').set(`grant:${id}`, grant, { ttl: grantTtl, tags: ['domain:grants'] });
+    await state.set(`grant:${id}`, grant, grantTtl);
     await ctx.services.get('core').audit({ action: 'grant', user: session.user, grant: id, type: grant.type, keys: grant.keys, parent: parentId, rule });
     return grant;
   }
@@ -58,17 +113,14 @@ export default function createSessionOrchestrator() {
    * @param {{ type: string, keys: Record<string, any>, bounds?: any }} request
    */
   async function requestGrant(session, request) {
-    const type = CONTEXT_TYPES[request?.type];
-    if (!type) throw Object.assign(new Error(`Unknown context type "${request?.type}"`), { status: 400 });
-    for (const key of type.keys) {
-      if (request.keys?.[key] === undefined) throw Object.assign(new Error(`Context key "${key}" is required for type "${request.type}"`), { status: 400 });
-    }
-    const decision = await policy(session, request);
+    if (!CONTEXT_TYPES[request?.type]) throw httpError(400, 'unknown_context_type', `Unknown context type "${request?.type}"`);
+    const typed = { type: request.type, keys: await typedKeys(request.type, request.keys, true), bounds: request.bounds };
+    const decision = await policy(session, typed);
     if (!decision.allowed) {
-      await ctx.services.get('core').audit({ action: 'grant-denied', user: session.user, type: request.type, keys: request.keys });
-      throw Object.assign(new Error('access to this context was denied'), { status: 403 });
+      await ctx.services.get('core').audit({ action: 'grant-denied', user: session.user, type: typed.type, keys: typed.keys });
+      throw httpError(403, 'grant_denied', 'access to this context was denied');
     }
-    return storeGrant(session, request, null, decision.rule);
+    return storeGrant(session, typed, null, decision.rule);
   }
 
   /**
@@ -79,12 +131,12 @@ export default function createSessionOrchestrator() {
    * @param {Record<string, any>} context  requested context
    */
   async function checkGrant(session, grantId, contextType, context) {
-    const grant = grantId ? await ctx.services.get('cache').get(`grant:${grantId}`) : null;
-    if (!grant || grant.user !== session.user) throw Object.assign(new Error('missing or expired context grant'), { status: 403 });
+    const grant = typeof grantId === 'string' && grantId ? await state.get(`grant:${grantId}`) : null;
+    if (!grant || grant.user !== session.user) throw httpError(403, 'grant_missing', 'missing or expired context grant');
     if (grant.type !== contextType) {
-      throw Object.assign(new Error(`item requires a "${contextType}" context, grant is "${grant.type}"`), { status: 403 });
+      throw httpError(403, 'grant_type_mismatch', `item requires a "${contextType}" context, grant is "${grant.type}"`);
     }
-    return narrow(grant, context ?? {}, resolveTime);
+    return narrow(grant, context ?? {}, (t) => String(resolveTime(t)));
   }
 
   /**
@@ -92,17 +144,18 @@ export default function createSessionOrchestrator() {
    * (e.g. the PACS studies of a granted patient). Only types listed in the parent type's `derives`.
    * @param {any} session
    * @param {string} parentId
-   * @param {{ type: string, keys: Record<string, any> }[]} contexts
+   * @param {{ type: string, dataSource?: string, keys: Record<string, any> }[]} contexts
    */
   async function deriveGrants(session, parentId, contexts) {
-    const parent = await ctx.services.get('cache').get(`grant:${parentId}`);
-    if (!parent || parent.user !== session.user) throw Object.assign(new Error('missing or expired parent grant'), { status: 403 });
+    const parent = await state.get(`grant:${parentId}`);
+    if (!parent || parent.user !== session.user) throw httpError(403, 'grant_missing', 'missing or expired parent grant');
     const out = [];
     for (const c of contexts) {
-      if (!CONTEXT_TYPES[parent.type].derives.includes(c.type)) {
-        throw Object.assign(new Error(`a "${parent.type}" grant cannot derive "${c.type}" contexts`), { status: 403 });
+      if (!CONTEXT_TYPES[c.type] || !CONTEXT_TYPES[parent.type].derives.includes(c.type)) {
+        throw httpError(403, 'derive_not_allowed', `a "${parent.type}" grant cannot derive "${c.type}" contexts`);
       }
-      const keys = { dataSource: c.dataSource ?? parent.keys.dataSource, ...c.keys };
+      // Derived contexts may live in another data source (e.g. the PACS); it need not be configured here.
+      const keys = await typedKeys(c.type, { dataSource: c.dataSource ?? parent.keys.dataSource, ...c.keys }, false);
       out.push(await storeGrant(session, { type: c.type, keys }, parentId, `derived-from-${parent.type}`));
     }
     return out;
@@ -110,13 +163,13 @@ export default function createSessionOrchestrator() {
 
   /** @param {string | undefined} token */
   async function validate(token) {
-    if (!token) return null;
-    return (await ctx.services.get('cache').get(`session:${token}`)) ?? null;
+    if (!token || token.length > 128) return null;
+    return state.get(`session:${token}`);
   }
 
   /** @param {string} token @param {any} session */
   async function save(token, session) {
-    await ctx.services.get('cache').set(`session:${token}`, session, { ttl: SESSION_TTL });
+    await state.set(`session:${token}`, session, sessionTtl);
   }
 
   /** @param {Record<string, any>} headers */
@@ -128,12 +181,13 @@ export default function createSessionOrchestrator() {
   return {
     name: 'session-orchestrator',
     provides: 'session',
-    dependsOn: ['cache', 'config-store'],
+    dependsOn: ['config-store', 'schema-mapping'],
 
     async init(c) {
       ctx = c;
       const auth = ctx.globalConfig.auth ?? {};
       grantTtl = auth.grantTtlSeconds ?? grantTtl;
+      sessionTtl = auth.sessionTtlSeconds ?? sessionTtl;
       const name = auth.superuser?.name ?? 'admin';
       autoLogin = auth.autoLogin === true && ctx.runtime.mode === 'minimal';
 
@@ -174,7 +228,7 @@ export default function createSessionOrchestrator() {
           const credentials = body?.user !== undefined || body?.password !== undefined;
           if (credentials || !autoLogin) {
             if (body?.user !== superuser.name || !verifyPassword(String(body?.password ?? ''), superuser.hash)) {
-              throw Object.assign(new Error('invalid credentials'), { status: 401 });
+              throw httpError(401, 'invalid_credentials', 'invalid credentials');
             }
           }
           const maxLevel = 'superadmin';
@@ -192,13 +246,22 @@ export default function createSessionOrchestrator() {
         },
       },
       {
+        method: 'DELETE',
+        path: '/session',
+        async handler({ headers, session }) {
+          await state.del(`session:${tokenOf(headers)}`);
+          ctx.logger.info('logout', { user: session.user });
+          return { loggedOut: true };
+        },
+      },
+      {
         // Enter config mode ({ level: "editor" }) or leave it ({ level: null }). No re-auth (decision).
         method: 'POST',
         path: '/session/mode',
         async handler({ headers, body, session }) {
           const level = body?.level ?? null;
           if (level !== null && (!isAccessLevel(level) || !levelAtLeast(session.maxLevel, level))) {
-            throw Object.assign(new Error(`level "${level}" not allowed`), { status: 403 });
+            throw httpError(403, 'level_not_allowed', `level "${level}" not allowed`);
           }
           const next = {
             ...session,

@@ -120,6 +120,8 @@ export default function createCache() {
        */
       epoch: (domain) => epochs[domain] ?? 0,
       resetDomain,
+      /** Re-read domain epochs now (after this instance changed configuration). */
+      refreshEpochs: () => syncEpochs(),
       /** @param {string} key */
       async del(key) {
         l1.delete(key);

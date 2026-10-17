@@ -1,8 +1,8 @@
 // @ts-check
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, join, normalize } from 'node:path';
-import { levelAtLeast, createServer, resolveSecret } from '@clyndata/core';
+import { levelAtLeast, createServer, resolveSecret, describeError } from '@clyndata/core';
 import { createRouter } from './router.js';
 
 const MIME = {
@@ -38,6 +38,12 @@ export default function createGateway() {
 
   return {
     name: 'gateway',
+    provides: 'gateway',
+
+    api: {
+      /** Bound address (useful with port 0 in tests). */
+      address: () => server?.address(),
+    },
 
     async init(c) {
       ctx = c;
@@ -57,11 +63,18 @@ export default function createGateway() {
       for (const mod of runtime.modules()) for (const route of mod.routes ?? []) router.add(route);
 
       const { host, port } = ctx.globalConfig.server;
-      const created = createServer((req, res) => handle(req, res).catch((err) => {
-        ctx.logger.error('request failed', { url: req.url, error: String(err) });
-        if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
-        else res.end();
-      }), ctx.globalConfig.server?.tls, ctx.runtime.configDir);
+      const created = createServer((req, res) => {
+        // Request id: taken from a trusted upstream (reverse proxy) or generated; returned and logged.
+        const incoming = req.headers['x-request-id'];
+        const requestId = typeof incoming === 'string' && /^[\w.-]{1,64}$/.test(incoming) ? incoming : randomUUID();
+        res.setHeader('x-request-id', requestId);
+        const logger = ctx.logger.child({ requestId });
+        handle(req, res, requestId, logger).catch((err) => {
+          logger.error('request failed', { method: req.method, url: req.url, error: String(err?.stack ?? err) });
+          if (!res.headersSent) sendError(res, err, requestId);
+          else res.end();
+        });
+      }, ctx.globalConfig.server?.tls, ctx.runtime.configDir);
       server = created.server;
       await new Promise((ok) => server?.listen(port, host, () => ok(undefined)));
       ctx.logger.info(`listening on ${created.protocol}://${host}:${port}`, {
@@ -85,13 +98,17 @@ export default function createGateway() {
   /**
    * @param {import('node:http').IncomingMessage} req
    * @param {import('node:http').ServerResponse} res
+   * @param {string} requestId
+   * @param {import('@clyndata/core').ModuleContext['logger']} logger
    */
-  async function handle(req, res) {
+  async function handle(req, res, requestId, logger) {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    const fail = (/** @type {number} */ status, /** @type {string} */ code, /** @type {string} */ message, /** @type {any} */ details = undefined) =>
+      sendJson(res, status, { error: { code, message, ...(details ? { details } : {}) }, requestId });
 
     if (url.pathname.startsWith('/api/')) {
       const match = router.match(req.method ?? 'GET', url.pathname.slice(4));
-      if (!match) return sendJson(res, 404, { error: 'not_found' });
+      if (!match) return fail(404, 'not_found', `no route ${req.method} ${url.pathname}`);
       const { route, params } = match;
       const started = performance.now();
       let failed = false;
@@ -100,42 +117,52 @@ export default function createGateway() {
         let session = null;
         if (!route.public) {
           session = await ctx.services.get('session').validate(bearer(headers.authorization));
-          if (!session) return sendJson(res, 401, { error: 'unauthorized' });
+          if (!session) return fail(401, 'unauthorized', 'missing or expired session');
           if (route.level && !levelAtLeast(session.activeLevel, route.level)) {
-            return sendJson(res, 403, { error: 'forbidden', requiredLevel: route.level });
+            return fail(403, 'level_required', `requires access level "${route.level}" (config mode)`, { requiredLevel: route.level });
           }
         }
         const body = await readBody(req);
-        const result = await route.handler({ params, query: url.searchParams, body, headers, session });
+        const result = await route.handler({ params, query: url.searchParams, body, headers, session, requestId, logger });
         if (result && typeof result === 'object' && 'ndjson' in result) return sendNdjson(res, result.ndjson);
         return sendJson(res, 200, result);
       } catch (err) {
         // Errors with an explicit `status` are expected (400, 404, 501, ...); anything else is a 500.
-        const status = /** @type {any} */ (err).status ?? 500;
-        failed = status >= 500;
-        if (status === 500) throw err;
-        return sendJson(res, status, { error: /** @type {Error} */ (err).message });
+        const e = describeError(err);
+        failed = e.status >= 500;
+        if (!e.expected) throw err;
+        return fail(e.status, e.code, e.message, e.details);
       } finally {
         ctx.services.get('metrics').timing(`route.${route.method} ${route.path}`, performance.now() - started, failed);
       }
     }
 
     if (url.pathname.startsWith('/internal/v1/services/') && req.method === 'POST') {
-      if (!internal.enabled) return sendJson(res, 404, { error: 'not_found' });
+      if (!internal.enabled) return fail(404, 'not_found', 'not found');
       if (internal.token && !tokenMatches(bearer(req.headers.authorization), internal.token)) {
-        return sendJson(res, 401, { error: 'unauthorized' });
+        return fail(401, 'unauthorized', 'invalid internal token');
       }
       const [service, method] = url.pathname.slice('/internal/v1/services/'.length).split('/');
-      if (!ctx.services.has(service)) return sendJson(res, 404, { error: 'unknown_service' });
+      if (!ctx.services.has(service)) return fail(404, 'unknown_service', `unknown service "${service}"`);
       const api = ctx.services.get(service);
-      if (typeof api[method] !== 'function') return sendJson(res, 404, { error: 'unknown_method' });
+      if (typeof api[method] !== 'function') return fail(404, 'unknown_method', `unknown method "${method}"`);
       const { args = [] } = (await readBody(req)) ?? {};
       return sendJson(res, 200, { result: await api[method](...args) });
     }
 
     if (frontendDir && req.method === 'GET') return serveStatic(res, frontendDir, url.pathname);
-    sendJson(res, 404, { error: 'not_found' });
+    fail(404, 'not_found', 'not found');
   }
+}
+
+/**
+ * @param {import('node:http').ServerResponse} res
+ * @param {unknown} err
+ * @param {string} requestId
+ */
+function sendError(res, err, requestId) {
+  const e = describeError(err);
+  sendJson(res, e.status, { error: { code: e.code, message: e.message }, requestId });
 }
 
 /** @param {string | undefined} given @param {string} expected */
@@ -167,7 +194,11 @@ async function readBody(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   if (!chunks.length) return undefined;
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw Object.assign(new Error('request body is not valid JSON'), { status: 400, code: 'invalid_json' });
+  }
 }
 
 /**

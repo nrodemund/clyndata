@@ -1,6 +1,8 @@
 // @ts-check
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { assertValid } from './json-schema.js';
+import { SCHEMAS } from './schemas/index.js';
 
 /** Built-in defaults: everything needed to "just start". */
 export const DEFAULT_CONFIG = Object.freeze({
@@ -13,6 +15,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     l1: { maxEntries: 10000, ttlSeconds: 300 },
     l2: { driver: 'none', url: null },
   },
+  limits: { maxRows: 100000, statementTimeoutMs: 15000, maxResultBytes: 20 * 1024 * 1024, maxPoints: 5000 },
+  seed: { dir: 'seed', mode: 'missing' },
   logging: { level: 'info', format: 'pretty' },
 });
 
@@ -26,11 +30,13 @@ export function loadConfig(opts = {}) {
   const env = opts.env ?? process.env;
   const configDir = resolve(opts.configDir ?? env.CLYNDATA_CONFIG_DIR ?? 'config');
 
-  let config = structuredClone(DEFAULT_CONFIG);
+  let config = /** @type {Record<string, any>} */ (structuredClone(DEFAULT_CONFIG));
   config = deepMerge(config, readJson(resolve(configDir, 'clyndata.json')));
   config = deepMerge(config, readJson(resolve(configDir, 'local.json')));
   config = deepMerge(config, fromEnv(env));
   config = deepMerge(config, opts.overrides ?? {});
+  // Typos and wrong types in the core config fail the start with a list of problems.
+  assertValid(SCHEMAS.coreConfig, config, 'core config (config file, local.json, CLYNDATA_* env)');
 
   return { config, configDir };
 }

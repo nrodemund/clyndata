@@ -1,0 +1,65 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "GenericVitalSignal",
+  "abstract": true,
+  "category": "vitals",
+  "label": "Generic vital signal",
+  "description": "Irregular time series of one OMOP measurement concept for the granted patient within the context time range.",
+  "datatype": "irregular-time-series",
+  "contextType": "patient",
+  "metadata": {
+    "requiredContext": [
+      "patientid",
+      "timerange"
+    ]
+  },
+  "params": {
+    "conceptId": {
+      "type": "integer",
+      "required": true,
+      "description": "OMOP measurement_concept_id"
+    }
+  },
+  "read": {
+    "kind": "sql",
+    "sql": "SELECT value_as_number AS value, measurement_datetime AS time FROM {{cdm}}.measurement WHERE person_id = :patientid AND measurement_concept_id = :conceptId AND measurement_datetime >= :from AND measurement_datetime < :to ORDER BY measurement_datetime ASC",
+    "bind": {
+      "patientid": "$context.patientid",
+      "conceptId": "$params.conceptId",
+      "from": "$context.timerange.from",
+      "to": "$context.timerange.to"
+    },
+    "result": {
+      "t": "time",
+      "v": "value"
+    }
+  },
+  "display": {
+    "chart": "line",
+    "color": "#64748b"
+  },
+  "cache": {
+    "ttlSeconds": 60
+  },
+  "tests": [
+    {
+      "name": "shapes rows into [time, value] tuples (UTC)",
+      "fixture": {
+        "rows": [
+          {
+            "time": "2026-01-01 00:00:00",
+            "value": 120
+          }
+        ]
+      },
+      "expect": {
+        "equals": [
+          [
+            "2026-01-01T00:00:00.000Z",
+            120
+          ]
+        ]
+      }
+    }
+  ]
+}

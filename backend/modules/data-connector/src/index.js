@@ -11,7 +11,8 @@ const ADAPTERS = {
 /**
  * @typedef {object} Adapter
  * @property {string} dialect
- * @property {(sql: string, params?: any[], opts?: { timeoutMs?: number, maxRows?: number }) => Promise<{ rows: any[] }>} query
+ * @property {(sql: string, params?: any[], opts?: { maxRows?: number }) => Promise<{ rows: any[] }>} query
+ * @property {(role: string) => string} schemaRef  SQL reference of a schema role ({{cdm}} in item SQL)
  * @property {(name: string) => string} quoteIdent
  * @property {(index: number, name: string) => string} placeholder  positional placeholder (1-based), e.g. "?" or "$1"
  * @property {(sql: string, page: { limit: number, offset: number }) => string} paginate
@@ -38,7 +39,8 @@ export default function createDataConnector() {
   async function adapterFor(dataSourceId) {
     const core = ctx.services.get('core');
     const ds = await core.dataSource(dataSourceId);
-    const poolKey = ds.connection;
+    // SQLite attaches schema roles per data source, so its pools are per data source.
+    const poolKey = `${ds.connection}:${JSON.stringify(ds.schemas ?? {})}`;
     let pool = pools.get(poolKey);
     if (!pool) {
       pool = (async () => {
@@ -48,7 +50,10 @@ export default function createDataConnector() {
         if (!loader) throw new Error(`Unsupported SQL dialect "${conn.dialect}"`);
         const { connect } = await loader();
         ctx.logger.info('opening connection', { connection: conn.id, dialect: conn.dialect });
-        return connect(conn, { schemas: ds.schemas, configDir: ctx.runtime.configDir });
+        return connect(
+          { ...conn, schemas: ds.schemas },
+          { schemas: ds.schemas, configDir: ctx.runtime.configDir, statementTimeoutMs: ctx.globalConfig.limits?.statementTimeoutMs },
+        );
       })();
       pool.catch(() => pools.delete(poolKey));
       pools.set(poolKey, pool);
@@ -92,16 +97,21 @@ export default function createDataConnector() {
       },
       /**
        * Executor for items with read kind "sql" (docs/items.md). The item's SQL uses
-       * named parameters (:patientid); they are bound positionally for the dialect.
-       * @param {{ itemId: string, read: { sql: string }, values: Record<string, any>, dataSource: string }} job
+       * named parameters (:patientid), bound positionally for the dialect, and schema
+       * roles ({{cdm}}), replaced by the data source's schema names.
+       * @param {{ itemId: string, read: { sql: string }, values: Record<string, any>, dataSource: string, limits?: { maxRows?: number } }} job
        */
-      async execute({ itemId, read, values, dataSource }) {
+      async execute({ itemId, read, values, dataSource, limits = {} }) {
         const adapter = await adapterFor(dataSource);
-        const { sql, params } = toPositional(read.sql, values, adapter.placeholder);
-        if (!/^\s*(select|with)\b/i.test(sql)) throw new Error(`item "${itemId}": read queries must be SELECT statements`);
+        const withSchemas = read.sql.replace(/\{\{\s*([A-Za-z_]\w*)\s*\}\}/g, (_, role) => adapter.schemaRef(role));
+        const { sql, params } = toPositional(withSchemas, values, adapter.placeholder);
+        if (!/^\s*(select|with)\b/i.test(sql)) {
+          throw Object.assign(new Error(`item "${itemId}": read queries must be SELECT statements`), { status: 400, code: 'invalid_item' });
+        }
+        const maxRows = Math.min(limits.maxRows ?? Infinity, ctx.globalConfig.limits?.maxRows ?? Infinity);
         const started = performance.now();
         try {
-          return (await adapter.query(sql, params)).rows;
+          return (await adapter.query(sql, params, { maxRows })).rows;
         } finally {
           ctx.services.get('metrics').timing(`item.${itemId}`, performance.now() - started);
         }

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "PatientDemographics",
+  "category": "patient",
+  "label": "Demographics",
+  "datatype": "table",
+  "contextType": "patient",
+  "read": {
+    "kind": "sql",
+    "sql": "SELECT p.person_source_value AS mrn, p.year_of_birth, c.concept_name AS sex FROM {{cdm}}.person p LEFT JOIN {{cdm}}.concept c ON c.concept_id = p.gender_concept_id WHERE p.person_id = :patientid",
+    "bind": {
+      "patientid": "$context.patientid"
+    }
+  },
+  "display": {
+    "layout": "keyvalue"
+  }
+}

@@ -17,6 +17,17 @@
     "start:module": "node backend/packages/cli/src/bin.js start --modules",
     "dev:frontend": "npm run dev --workspace frontend",
     "build:frontend": "npm run build --workspace frontend",
-    "test": "node --test \"backend/**/*.test.js\""
+    "test": "node --test \"backend/**/*.test.js\"",
+    "demo:data": "node --no-warnings scripts/demo-dataset.mjs",
+    "test:pg": "CLYNDATA_TEST_PG_URL=${CLYNDATA_TEST_PG_URL:-postgres://postgres@127.0.0.1:5432/clyndata_test} node --test \"backend/**/*.test.js\"",
+    "typecheck": "tsc -p tsconfig.backend.json && npm run typecheck --workspace frontend",
+    "lint": "eslint .",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build:frontend"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
+    "pg": "^8.23.1"
   }
 }

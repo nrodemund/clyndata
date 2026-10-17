@@ -13,5 +13,13 @@ export const SCHEMA = [
      name  VARCHAR(64) PRIMARY KEY,
      value INTEGER     NOT NULL
    )`,
+  // Runtime state that must not be evicted by caches and should survive restarts:
+  // sessions and context grants (docs/caching.md#state-vs-cache).
+  `CREATE TABLE IF NOT EXISTS state_entries (
+     key        VARCHAR(255) PRIMARY KEY,
+     value_json TEXT         NOT NULL,
+     expires_at BIGINT       NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS state_entries_expires ON state_entries (expires_at)`,
   `INSERT INTO config_meta (name, value) VALUES ('config_version', 0) ON CONFLICT (name) DO NOTHING`,
 ];

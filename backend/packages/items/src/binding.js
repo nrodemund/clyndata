@@ -44,10 +44,19 @@ export function bindValues(bind, { context, itemParams = {}, requestParams = {},
   }
   /** @type {Record<string, any>} */
   const values = {};
+  /** Names of bound values that are instants (UTC ISO); executors convert them for the data source. */
+  const timeKeys = [];
   for (const [name, ref] of Object.entries(bind ?? {})) {
     const value = resolveRef(ref, { context, params }, quantumMs);
     if (value === undefined) throw Object.assign(new Error(`Query parameter "${name}" (${ref}) has no value`), { status: 400 });
     values[name] = value;
+    const isTimerange = typeof ref === 'string' && /^\$context\.timerange\.(from|to)$/.test(ref);
+    const isDatetimeParam = typeof ref === 'string' && ref.startsWith('$params.') && itemParams[ref.slice(8)]?.type === 'datetime';
+    if (isTimerange || isDatetimeParam) {
+      if (Number.isNaN(Date.parse(value))) throw Object.assign(new Error(`Query parameter "${name}" is not a valid time`), { status: 400 });
+      values[name] = new Date(value).toISOString();
+      timeKeys.push(name);
+    }
   }
-  return { values, params };
+  return { values, params, timeKeys };
 }

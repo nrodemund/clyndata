@@ -1,10 +1,21 @@
 {
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
   "id": "Urine",
   "extends": "GenericVitalSignal",
   "label": "Urine output",
   "category": "balance",
-  "params": { "conceptId": { "value": 3014315 } },
-  "display": { "chart": "bar", "color": "#eab308", "unit": "ml", "bucketSeconds": 3600 },
+  "params": {
+    "conceptId": {
+      "value": 3014315
+    }
+  },
+  "display": {
+    "chart": "bar",
+    "color": "#eab308",
+    "unit": "ml",
+    "bucketSeconds": 3600,
+    "axis": "right"
+  },
   "postprocess": [
     {
       "lang": "js",

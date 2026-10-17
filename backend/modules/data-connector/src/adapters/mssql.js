@@ -7,6 +7,7 @@
  */
 export async function connect(conn) {
   try {
+    // @ts-ignore optional peer dependency without bundled types
     await import('mssql');
   } catch {
     throw new Error('Connection "' + conn.id + '" uses dialect "mssql", which requires: npm install mssql');

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/view.schema.json",
+  "id": "RespirationPlot",
+  "extends": "GenericPlotView[uPlot]",
+  "label": "Respiration",
+  "body": {
+    "title": "Respiration",
+    "options": {
+      "height": 240
+    },
+    "traces": [
+      {
+        "key": "spo2",
+        "item": "SpO2"
+      },
+      {
+        "key": "rr",
+        "item": "RespRate",
+        "axis": "right"
+      }
+    ]
+  }
+}
