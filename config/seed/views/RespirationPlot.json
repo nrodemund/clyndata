@@ -18,6 +18,7 @@
         "item": "RespRate",
         "axis": "right"
       }
-    ]
+    ],
+    "icon": "lungs"
   }
 }

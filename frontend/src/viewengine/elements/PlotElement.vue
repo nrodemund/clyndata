@@ -4,6 +4,7 @@ import type { ElementConfig } from '../types';
 import type { TimePoint } from '@/items/types';
 import { useItems } from '../useItems';
 import type { ChartSeries, ChartOptions } from '../charts/types';
+import { knownIcon } from '@/icons';
 
 /**
  * Generic plot element. The view chooses the renderer ("uplot" or "plotly");
@@ -27,10 +28,15 @@ onMounted(() => {
 onUnmounted(() => observer?.disconnect());
 
 // About two points per pixel is enough for display; the backend downsamples (LTTB).
-const { results, infos, error } = useItems(() => props.el.traces, { maxPoints: () => Math.max(200, Math.round(width.value * 2 / 100) * 100) });
+const { results, infos, error, loading } = useItems(() => props.el.traces, { maxPoints: () => Math.max(200, Math.round(width.value * 2 / 100) * 100) });
 
 const renderer = computed(() => RENDERERS[(props.el.renderer as keyof typeof RENDERERS) ?? 'uplot'] ?? RENDERERS.uplot);
-const options = computed<ChartOptions>(() => ({ title: (props.el.title as string) || undefined, ...((props.el.options as object) ?? {}) }));
+// The title lives in the card header; renderers get the remaining options.
+const title = computed(() => (props.el.title as string) || props.el.label || '');
+const options = computed<ChartOptions>(() => ({ ...((props.el.options as object) ?? {}), title: undefined }));
+const icon = computed(() => knownIcon(props.el.icon) ?? 'chart-line');
+const ready = computed(() => (props.el.traces ?? []).every((t) => results.has(t.key ?? t.item)));
+const height = computed(() => (options.value.height ?? 320) + 'px');
 
 const series = computed<ChartSeries[]>(() => {
   const traces = props.el.traces ?? [];
@@ -70,16 +76,26 @@ const downsampled = computed(() =>
 </script>
 
 <template>
-  <section ref="root" class="cd-plot">
-    <component :is="renderer" :series="series" :options="options" :width="width" />
-    <p v-if="error" class="cd-error">{{ error }}</p>
-    <p v-for="p in problems" :key="p" class="cd-error">{{ p }}</p>
-    <p v-if="downsampled.length" class="cd-note">downsampled for display: {{ downsampled.join(', ') }}</p>
+  <section class="card cd-plot fade-up">
+    <header v-if="title" class="card-head">
+      <span class="icon-badge"><FaIcon :icon="icon" /></span>
+      <span class="title">{{ title }}</span>
+      <FaIcon v-if="loading" icon="spinner" spin class="muted" />
+      <span v-if="downsampled.length" class="badge" :title="`downsampled for display: ${downsampled.join(', ')}`"><FaIcon icon="filter" /> LTTB</span>
+      <span class="badge">{{ el.renderer === 'plotly' ? 'Plotly' : 'uPlot' }}</span>
+    </header>
+    <div ref="root" class="card-body plot-body">
+      <div v-if="!ready" class="skeleton" :style="{ height }" />
+      <component :is="renderer" v-else :series="series" :options="options" :width="width" />
+      <p v-if="error" class="cd-error"><FaIcon icon="triangle-exclamation" /> {{ error }}</p>
+      <p v-for="p in problems" :key="p" class="cd-error"><FaIcon icon="circle-exclamation" /> {{ p }}</p>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.cd-plot { background: var(--cd-surface); border: 1px solid var(--cd-border); border-radius: 8px; padding: 0.75rem; min-width: 0; }
+.cd-plot { min-width: 0; overflow: hidden; }
+.plot-body { padding: 0.75rem; }
+.title { flex: 1; }
 .cd-error { color: #dc2626; margin: 0.25rem 0 0; font-size: 0.85rem; }
-.cd-note { color: var(--cd-muted); margin: 0.25rem 0 0; font-size: 0.75rem; }
 </style>

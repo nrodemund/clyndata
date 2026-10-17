@@ -19,6 +19,8 @@
 - [x] versioned items and views, view inheritance; seed folder, import/export CLI
 - [x] request ids, uniform errors; lint, type check, CI, integration tests, synthetic dataset
 - [x] view engine (vbox/hbox/tabs/label/table/plot), GenericPlotView[uPlot] and [plotly]
+- [x] Item Studio: catalog, forms, Monaco editors, test runner, live preview, history
+- [x] modern UI: design tokens, Font Awesome icons, Inter, motion, dark mode
 
 ## M1 – Viewer on real datasets
 - [ ] patient list as an item with a department context; department/patient search
@@ -26,10 +28,9 @@
 - [ ] flowsheet element (time-bucketed grid), value element, timeline element
 - [ ] selections end to end (case list → plots), context-list items with derived grants in the UI
 - [ ] secure processing environment deployment (offline install, no outbound network, container images)
-- [ ] mapping of the hospital's dataset (items for its vitals, labs, medication)
+- [ ] mapping of the hospital's dataset (PostgreSQL OMOP variant; `measurement_series` as TimescaleDB hypertable, e.g. `time_bucket` aggregation in items)
 
 ## M2 – Production basics
-- [ ] Item Studio: catalog, forms, Monaco editors, test runner, live preview
 - [ ] writable items: write executor, clyndata store, audit before/after
 - [ ] users and departments, grant policies (department membership), audit sink + viewer
 - [ ] login screen and security hardening for multi-user deployments (disabled for local dataset viewing)

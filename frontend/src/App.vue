@@ -10,14 +10,15 @@ onMounted(() => session.ensureSession().catch(() => undefined));
 <template>
   <AppHeader />
   <main class="content">
-    <RouterView />
+    <RouterView v-slot="{ Component, route }">
+      <Transition name="page" mode="out-in">
+        <component :is="Component" :key="route.path" />
+      </Transition>
+    </RouterView>
   </main>
 </template>
 
 <style scoped>
-.content {
-  padding: 1.5rem;
-  max-width: 1400px;
-  margin: 0 auto;
-}
+.content { padding: 1.5rem; max-width: 1480px; margin: 0 auto; }
+@media (max-width: 640px) { .content { padding: 1rem; } }
 </style>

@@ -20,6 +20,14 @@ const DATATYPES = ['number', 'integer', 'string', 'boolean', 'datetime', 'json',
 const CONTEXT_TYPES = ['', 'patient', 'case', 'department', 'pacs-study', 'pacs-series'];
 const KINDS = ['sql', 'script', 'cli', 'dicomweb', 'http'];
 const TABS = ['Definition', 'Code', 'Document', 'Tests', 'Preview', 'History'] as const;
+const TAB_ICONS: Record<string, string> = {
+  Definition: 'sliders',
+  Code: 'code',
+  Document: 'file-code',
+  Tests: 'flask',
+  Preview: 'play',
+  History: 'clock-rotate-left',
+};
 type Tab = (typeof TABS)[number];
 
 const doc = ref<Doc>({});
@@ -269,15 +277,19 @@ const effectiveDisplay = computed(() => ({ ...(parent.value?.display ?? {}), ...
         <span v-if="doc.extends" class="muted">· extends <strong>{{ doc.extends }}</strong></span>
       </div>
       <div class="actions">
-        <button :disabled="busy || (!dirty && !isNew)" @click="save">Save draft</button>
-        <button class="primary" :disabled="busy || (!info?.hasDraft && !dirty && !isNew)" @click="publish">Publish</button>
-        <button :disabled="busy || isNew || (!info?.hasDraft && !dirty)" @click="discard">Discard draft</button>
+        <button :disabled="busy || (!dirty && !isNew)" @click="save"><FaIcon icon="floppy-disk" /> Save draft</button>
+        <button class="primary" :disabled="busy || (!info?.hasDraft && !dirty && !isNew)" @click="publish"><FaIcon icon="cloud-arrow-up" /> Publish</button>
+        <button class="danger" :disabled="busy || isNew || (!info?.hasDraft && !dirty)" @click="discard"><FaIcon icon="trash-can" /> Discard</button>
       </div>
     </header>
-    <p v-if="message" :class="message.kind" class="msg">{{ message.text }}</p>
+    <Transition name="msg">
+      <p v-if="message" :key="message.text" :class="message.kind" class="msg">
+        <FaIcon :icon="message.kind === 'ok' ? 'circle-check' : 'circle-xmark'" /> {{ message.text }}
+      </p>
+    </Transition>
 
     <nav class="tabs">
-      <button v-for="t in TABS" :key="t" :class="{ active: tab === t }" :disabled="isNew && (t === 'History' || t === 'Preview')" @click="tab = t">{{ t }}</button>
+      <button v-for="t in TABS" :key="t" :class="{ active: tab === t }" :disabled="isNew && (t === 'History' || t === 'Preview')" @click="tab = t"><FaIcon :icon="TAB_ICONS[t]" /> {{ t }}</button>
     </nav>
 
     <!-- Definition -->
@@ -363,7 +375,7 @@ const effectiveDisplay = computed(() => ({ ...(parent.value?.display ?? {}), ...
           max <input type="number" class="short" :value="f.max" @input="setFilter(i, 'max', ($event.target as HTMLInputElement).value)" />
           <button class="link" @click="removeFilter(i)">remove</button>
         </div>
-        <button class="link" @click="addFilter">+ add filter</button>
+        <button class="link" @click="addFilter"><FaIcon icon="plus" /> add filter</button>
         <p v-if="parent?.filters?.length" class="muted small">Inherited filters (applied first): {{ JSON.stringify(parent.filters) }}</p>
       </fieldset>
 
@@ -416,7 +428,7 @@ const effectiveDisplay = computed(() => ({ ...(parent.value?.display ?? {}), ...
             <CodeEditor language="javascript" height="140px" :model-value="c.code" @update:model-value="setCode(key, i, $event)" />
             <button class="link" @click="removeCode(key, i)">remove</button>
           </div>
-          <button class="link" @click="addCode(key)">+ add {{ key === 'transforms' ? 'transform' : 'post-process step' }}</button>
+          <button class="link" @click="addCode(key)"><FaIcon icon="plus" /> add {{ key === 'transforms' ? 'transform' : 'post-process step' }}</button>
         </fieldset>
       </template>
       <template v-else>
@@ -447,7 +459,7 @@ const effectiveDisplay = computed(() => ({ ...(parent.value?.display ?? {}), ...
         Format: <code>[{ "name", "fixture": { "rows": [...] }, "expect": { "equals": ... } }]</code>
       </p>
       <CodeEditor language="json" height="220px" :model-value="testsText" @update:model-value="setTests" />
-      <button class="primary spaced" :disabled="busy" @click="runTests">Save and run tests</button>
+      <button class="primary spaced" :disabled="busy" @click="runTests"><FaIcon icon="flask" /> Save and run tests</button>
       <div v-if="testReport" class="report">
         <p :class="testReport.passed === testReport.total ? 'ok' : 'error'">
           {{ testReport.passed }} / {{ testReport.total }} passed{{ testReport.version ? ` (version ${testReport.version})` : ' (draft)' }}
@@ -473,7 +485,7 @@ const effectiveDisplay = computed(() => ({ ...(parent.value?.display ?? {}), ...
             <td>v{{ h.version }}</td>
             <td>{{ formatDateTime(h.publishedAt) }}</td>
             <td>{{ h.publishedBy }}</td>
-            <td><button class="link" @click="restoreVersion(h.version)">load into editor</button></td>
+            <td><button class="link" @click="restoreVersion(h.version)"><FaIcon icon="clock-rotate-left" /> load into editor</button></td>
           </tr>
         </tbody>
       </table>
@@ -517,4 +529,15 @@ fieldset > :deep(.cd-code), .code-item { flex-basis: 100%; }
 .spaced { align-self: flex-start; }
 .report pre { background: var(--cd-bg); padding: 0.5rem; border-radius: 6px; font-size: 0.8rem; max-height: 240px; overflow: auto; }
 .summary { margin: 0; }
+/* modern look */
+.top { background: color-mix(in srgb, var(--cd-bg) 88%, transparent); backdrop-filter: blur(8px); }
+.tabs button { display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: none; border-radius: 8px 8px 0 0; }
+.tabs button.active { color: var(--cd-accent); border-bottom-color: var(--cd-accent); }
+fieldset { border-radius: var(--cd-radius); box-shadow: var(--cd-shadow-sm); }
+.link { display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: none; border: none; background: none; padding: 0; }
+.msg { display: flex; gap: 0.5rem; align-items: center; box-shadow: var(--cd-shadow-sm); }
+.msg.ok { border-color: color-mix(in srgb, var(--cd-ok) 40%, var(--cd-border)); color: var(--cd-ok); }
+.msg.error { border-color: color-mix(in srgb, var(--cd-danger) 40%, var(--cd-border)); }
+.msg-enter-active, .msg-leave-active { transition: opacity 0.2s, transform 0.25s var(--cd-ease); }
+.msg-enter-from, .msg-leave-to { opacity: 0; transform: translateY(-4px); }
 </style>

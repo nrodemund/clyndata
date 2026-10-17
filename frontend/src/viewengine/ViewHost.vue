@@ -106,18 +106,21 @@ const body = computed(() => view.value?.body as ElementConfig | undefined);
 
 <template>
   <div class="cd-view" :data-view="viewId">
-    <div v-if="error" class="cd-view-error">{{ error }}</div>
-    <div v-else-if="missing.length" class="cd-view-missing">Missing context: {{ missing.join(', ') }}</div>
+    <div v-if="error" class="card cd-view-error"><FaIcon icon="triangle-exclamation" /> {{ error }}</div>
+    <div v-else-if="missing.length" class="card cd-view-missing"><FaIcon icon="circle-exclamation" /> Missing context: {{ missing.join(', ') }}</div>
     <template v-else-if="body && (!view?.contextType || grant)">
       <CdElement :el="body" />
     </template>
-    <div v-else class="cd-view-loading">Loading {{ viewId }} …</div>
+    <div v-else class="cd-view-loading" :aria-label="`Loading ${viewId}`">
+      <div class="skeleton" style="height: 7rem" />
+      <div class="skeleton" style="height: 20rem" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .cd-view { min-width: 0; }
-.cd-view-error, .cd-view-missing { padding: 0.75rem; border: 1px dashed var(--cd-border); color: #dc2626; border-radius: 6px; }
+.cd-view-error, .cd-view-missing { padding: 0.8rem 1rem; display: flex; gap: 0.5rem; align-items: center; color: var(--cd-danger); }
 .cd-view-missing { color: var(--cd-muted); }
-.cd-view-loading { color: var(--cd-muted); padding: 0.5rem; }
+.cd-view-loading { display: grid; gap: 1rem; }
 </style>

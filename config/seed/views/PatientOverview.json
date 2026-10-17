@@ -37,7 +37,8 @@
                 "key": "demo",
                 "item": "PatientDemographics"
               }
-            ]
+            ],
+            "icon": "id-card"
           },
           {
             "type": "table",
@@ -50,7 +51,8 @@
                 "key": "stays",
                 "item": "IcuStays"
               }
-            ]
+            ],
+            "icon": "bed-pulse"
           }
         ]
       },
@@ -65,7 +67,8 @@
                 "type": "view",
                 "ref": "VitalsPlot"
               }
-            ]
+            ],
+            "icon": "heart-pulse"
           },
           {
             "type": "tab",
@@ -75,7 +78,8 @@
                 "type": "view",
                 "ref": "VitalsPlot[plotly]"
               }
-            ]
+            ],
+            "icon": "chart-line"
           },
           {
             "type": "tab",
@@ -91,7 +95,8 @@
                   }
                 }
               }
-            ]
+            ],
+            "icon": "lungs"
           },
           {
             "type": "tab",
@@ -107,7 +112,8 @@
                   }
                 }
               }
-            ]
+            ],
+            "icon": "droplet"
           }
         ]
       }

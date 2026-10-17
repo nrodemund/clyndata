@@ -49,16 +49,17 @@ function onDeleted() {
 </script>
 
 <template>
-  <div v-if="!session.can('admin')" class="gate">
-    <h1>Item Studio</h1>
-    <p>Enter config mode as <strong>admin</strong> (items without code) or <strong>superadmin</strong> (including queries and scripts) to edit items.</p>
+  <div v-if="!session.can('admin')" class="card empty-state gate">
+    <span class="icon-badge"><FaIcon icon="lock" /></span>
+    <h2>Item Studio</h2>
+    <p>Enter config mode (header, <FaIcon icon="lock" />) as <strong>admin</strong> for items without code, or as <strong>superadmin</strong> including queries and scripts.</p>
   </div>
   <div v-else class="studio">
     <ItemCatalog :items="items" :selected="selected" @select="select" @create="startCreate" />
     <div class="main">
       <p v-if="error" class="error">{{ error }}</p>
       <div v-if="creating" class="create">
-        <h3>New item</h3>
+        <h3><FaIcon icon="plus" /> New item</h3>
         <label>Id <input v-model="creating.id" placeholder="e.g. RR_NonInvasive_Syst" /></label>
         <label>Extends
           <select v-model="creating.extends">
@@ -80,7 +81,8 @@ function onDeleted() {
         @changed="refresh"
         @deleted="onDeleted"
       />
-      <div v-else class="empty">
+      <div v-else class="empty empty-state">
+        <span class="icon-badge"><FaIcon icon="cubes" /></span>
         <h2>Item Studio</h2>
         <p class="muted">Select an item on the left, or create a new one with ＋. Children of an item inherit its query and code and only set parameters, display and filters.</p>
       </div>
@@ -89,7 +91,7 @@ function onDeleted() {
 </template>
 
 <style scoped>
-.studio { display: grid; grid-template-columns: 300px 1fr; height: calc(100vh - 110px); border: 1px solid var(--cd-border); border-radius: 8px; background: var(--cd-surface); overflow: hidden; }
+.studio { display: grid; grid-template-columns: 300px 1fr; height: calc(100vh - 110px); border: 1px solid var(--cd-border); border-radius: var(--cd-radius); background: var(--cd-surface); overflow: hidden; box-shadow: var(--cd-shadow); }
 .main { min-width: 0; overflow: auto; background: var(--cd-bg); }
 .create { padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; max-width: 520px; }
 .create label { display: flex; flex-direction: column; gap: 0.25rem; }

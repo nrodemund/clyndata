@@ -36,6 +36,7 @@
         "item": "BodyTemperature",
         "axis": "right"
       }
-    ]
+    ],
+    "icon": "heart-pulse"
   }
 }

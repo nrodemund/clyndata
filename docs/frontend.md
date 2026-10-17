@@ -61,6 +61,22 @@ Screens are **configured views**, not hard-coded pages. See [views.md](views.md)
   demand). Both get the same normalized series. Planned: window manager, view
   editor.
 
+## Design
+
+- **Design tokens** in `src/styles.css` (colors, gradient accent, radii,
+  shadows, motion) with a dark theme via `prefers-color-scheme`. Shared
+  building blocks: `.card`, `.card-head`, `.icon-badge`, `.badge`,
+  `.segmented`, `.skeleton`, `.empty-state`.
+- **Icons:** Font Awesome (free solid and regular), bundled from npm and
+  registered in `src/icons.ts` (tree-shaken). Use them with `<FaIcon icon="…" />`.
+  View configurations reference icons by name (`"icon": "heart-pulse"`).
+- **Font:** Inter (variable), bundled with `@fontsource-variable/inter`.
+- **Motion:** page and tab transitions, sliding tab indicator, card hover
+  lift, shimmer skeletons while items load. All of it is disabled with
+  `prefers-reduced-motion`.
+- Everything is bundled at build time, with no CDN or web fonts at runtime, so
+  the UI works in isolated environments.
+
 ## Time zones
 
 The backend delivers UTC ISO times. The frontend shows them in the **display
@@ -88,12 +104,25 @@ sync via `BroadcastChannel`), and `desktop` (Electron `BrowserWindow` through a
 preload bridge `clyndataDesktop`, IPC). Inside the desktop app, windows always
 open natively. The adapters are planned (M1/M2). The interface is in place.
 
-## Item Studio (planned)
+## Item Studio
 
-Config-mode workspace for items: catalog by category and inheritance, form
-editing of metadata, display, params and filters, **Monaco** editors for code
-(superadmin), test runner (`POST /api/items/:id/test`) and live preview
-against a granted context. See [items.md](items.md#configuring-coding-and-testing-items-item-studio).
+`/studio/items` (config mode, admin+; its own lazy chunk, because Monaco is
+only loaded there):
+
+- **Catalog:** inheritance tree with search, datatype icons, draft and version
+  badges, and new items (children of the selected item, or root items for
+  superadmins).
+- **Editor tabs:** Definition (forms for catalog fields, type, parameters,
+  display, filters, cache and limits), Code (Monaco for SQL, bind/result
+  JSON, server transforms and client post-processing; superadmin only, admins
+  see a summary), Document (the whole item as JSON, validated and completed
+  from the item schema), Tests (fixture tests), Preview (runs the draft
+  against a granted context, with a chart), and History (restore a version into
+  the editor).
+- **Draft workflow:** save draft, publish and discard, with status and error
+  messages including the request id.
+
+See [items.md](items.md#configuring-coding-and-testing-items-item-studio).
 
 ## Config mode
 

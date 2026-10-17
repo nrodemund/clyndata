@@ -202,8 +202,8 @@ Admins and superadmins work on items in the frontend, in config mode:
 - **Publishing:** saving an item bumps the `items` cache domain. Other
   instances follow within seconds.
 
-Status: the API (save rules, test runner) exists. The Item Studio UI with Monaco
-is planned (M2).
+Status: implemented (`/studio/items` in the frontend, see
+[frontend.md](frontend.md#item-studio)).
 
 ## Versions
 

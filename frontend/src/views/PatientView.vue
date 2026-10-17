@@ -25,30 +25,45 @@ const context = computed(() => ({
   timerange: { from: range.value, to: 'now' },
 }));
 const host = ref<InstanceType<typeof ViewHost> | null>(null);
+const spinning = ref(false);
+function reload() {
+  host.value?.reload();
+  spinning.value = false;
+  requestAnimationFrame(() => (spinning.value = true));
+  setTimeout(() => (spinning.value = false), 700);
+}
 </script>
 
 <template>
   <section class="patient">
-    <header class="bar">
-      <h1>Patient {{ patientId }} <span class="muted">· {{ dataSource }}</span></h1>
-      <div class="ranges" role="group" aria-label="Time range">
+    <header class="bar card">
+      <RouterLink to="/" class="back" title="Back to patients"><FaIcon icon="chevron-right" flip="horizontal" /></RouterLink>
+      <span class="avatar"><FaIcon icon="user" /></span>
+      <div class="titles">
+        <h1>Patient {{ patientId }}</h1>
+        <div class="chips">
+          <span class="badge accent"><FaIcon icon="database" /> {{ dataSource }}</span>
+          <span class="badge"><FaIcon icon="clock" /> {{ displayTimeZone }}</span>
+          <span v-if="preview" class="badge warn"><FaIcon icon="flask" /> preview (drafts)</span>
+        </div>
+      </div>
+      <div class="segmented" role="group" aria-label="Time range">
         <button v-for="r in RANGES" :key="r.from" :class="{ active: range === r.from }" @click="range = r.from">{{ r.label }}</button>
       </div>
-      <button class="reload" title="Reload data" @click="host?.reload()">↻</button>
-      <span class="muted tz">{{ displayTimeZone }}</span>
+      <button class="icon" :class="{ spinning }" title="Reload data" @click="reload"><FaIcon icon="rotate-right" /></button>
     </header>
     <ViewHost ref="host" :key="`${viewId}:${preview}`" :view-id="viewId" :context="context" :preview="preview" />
   </section>
 </template>
 
 <style scoped>
-.bar { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-h1 { margin: 0; font-size: 1.4rem; flex: 1; }
-.muted { color: var(--cd-muted); font-weight: 400; }
-.ranges { display: flex; border: 1px solid var(--cd-border); border-radius: 6px; overflow: hidden; }
-.ranges button, .reload { background: var(--cd-surface); color: var(--cd-text); border: none; padding: 0.35rem 0.75rem; cursor: pointer; font: inherit; }
-.ranges button + button { border-left: 1px solid var(--cd-border); }
-.ranges button.active { background: var(--cd-accent); color: #fff; }
-.reload { border: 1px solid var(--cd-border); border-radius: 6px; }
-.tz { font-size: 0.8rem; }
+.bar { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; padding: 0.8rem 1rem; margin-bottom: 1.1rem; }
+.back { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9px; color: var(--cd-muted); transition: background 0.15s, color 0.15s; }
+.back:hover { background: color-mix(in srgb, var(--cd-accent) 10%, transparent); color: var(--cd-accent); }
+.avatar { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 14px; background: var(--cd-grad); color: #fff; font-size: 1.1rem; box-shadow: var(--cd-shadow); }
+.titles { flex: 1; min-width: 12rem; }
+h1 { margin: 0; font-size: 1.35rem; }
+.chips { display: flex; gap: 0.4rem; margin-top: 0.2rem; flex-wrap: wrap; }
+.spinning :deep(svg) { animation: spin 0.7s var(--cd-ease); }
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>

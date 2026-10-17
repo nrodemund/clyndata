@@ -10,6 +10,19 @@ const props = defineProps<{ series: ChartSeries[]; options: ChartOptions; width:
 const el = ref<HTMLElement | null>(null);
 let plot: uPlot | null = null;
 
+/**
+ * Time axis labels: 24-hour clock, day.month dates (second line only when the date changes).
+ * Format: [min tick spacing (s), tick label, first-line date, …] as documented by uPlot.
+ */
+const TIME_VALUES: uPlot.Axis.Values = [
+  [3600 * 24 * 365, '{YYYY}', null, null, null, null, null, null, 1],
+  [3600 * 24 * 28, '{MM}.{YYYY}', null, null, null, null, null, null, 1],
+  [3600 * 24, '{DD}.{MM}.', '\n{YYYY}', null, null, null, null, null, 1],
+  [3600, '{HH}:{mm}', '\n{DD}.{MM}.{YYYY}', null, '\n{DD}.{MM}.', null, null, null, 1],
+  [60, '{HH}:{mm}', '\n{DD}.{MM}.{YYYY}', null, '\n{DD}.{MM}.', null, null, null, 1],
+  [1, '{HH}:{mm}:{ss}', '\n{DD}.{MM}.{YYYY}', null, '\n{DD}.{MM}.', null, null, null, 1],
+] as unknown as uPlot.Axis.Values;
+
 /** uPlot needs one shared x axis: merge all timestamps, align values (null where a series has none). */
 function alignedData(series: ChartSeries[]): uPlot.AlignedData {
   const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => a - b);
@@ -29,7 +42,15 @@ function build() {
   const tz = displayTimeZone.value;
   const series = props.series;
   const hasRight = series.some((s) => s.axis === 'right');
-  const axis = (label?: string): uPlot.Axis => ({ stroke: colors.muted, grid: { stroke: colors.grid, width: 1 }, ticks: { stroke: colors.grid }, label });
+  const font = '12px "Inter Variable", system-ui, sans-serif'; // integer px: uPlot derives line height from it
+  const axis = (label?: string): uPlot.Axis => ({
+    stroke: colors.muted,
+    grid: { stroke: colors.grid, width: 1 },
+    ticks: { stroke: colors.grid },
+    label,
+    font,
+    labelFont: `600 ${font}`,
+  });
   const bars = uPlot.paths.bars?.({ size: [0.6, 40, 6] }); // [fraction of spacing, max px, min px]
 
   const opts: uPlot.Options = {
@@ -41,7 +62,7 @@ function build() {
     cursor: { drag: { x: true, y: false } },
     scales: { x: { time: true }, y: {}, ...(hasRight ? { y2: {} } : {}) },
     axes: [
-      { stroke: colors.muted, grid: { stroke: colors.grid, width: 1 }, ticks: { stroke: colors.grid } },
+      { stroke: colors.muted, grid: { stroke: colors.grid, width: 1 }, ticks: { stroke: colors.grid }, font, values: TIME_VALUES, size: 52 },
       { ...axis(props.options.axes?.left?.label), scale: 'y' },
       ...(hasRight ? [{ ...axis(props.options.axes?.right?.label), scale: 'y2', side: 1 as const, grid: { show: false } }] : []),
     ],
@@ -50,7 +71,7 @@ function build() {
       ...series.map((s) => ({
         label: s.unit ? `${s.label} [${s.unit}]` : s.label,
         stroke: s.color,
-        width: s.chart === 'bar' ? 0 : 1.5,
+        width: s.chart === 'bar' ? 0 : 1.75,
         scale: s.axis === 'right' ? 'y2' : 'y',
         spanGaps: s.chart !== 'bar',
         dash: s.dash ? [6, 4] : undefined,
@@ -83,6 +104,9 @@ watch(
 
 <style>
 .cd-uplot .u-title { font-size: 1rem; font-weight: 600; color: var(--cd-text); }
-.cd-uplot .u-legend { color: var(--cd-text); font-size: 0.85rem; }
+.cd-uplot .u-legend { color: var(--cd-text); font-size: 0.82rem; }
+.cd-uplot .u-legend .u-marker { border-radius: 3px; }
+.cd-uplot .u-legend tr { transition: opacity 0.15s; }
+.cd-uplot .u-legend .u-off { opacity: 0.35; }
 .cd-uplot .u-select { background: rgba(100, 116, 139, 0.15); }
 </style>

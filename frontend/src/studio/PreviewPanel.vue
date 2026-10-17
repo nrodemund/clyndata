@@ -83,7 +83,7 @@ const fmt = (v: unknown) => (isIsoInstant(v) ? formatDateTime(v, undefined, true
       <label>Range
         <select v-model="range"><option value="-6h">6 h</option><option value="-24h">24 h</option><option value="-3d">3 d</option><option value="-7d">7 d</option></select>
       </label>
-      <button class="primary" :disabled="running" @click="run">{{ running ? 'Running…' : 'Run preview' }}</button>
+      <button class="primary" :disabled="running" @click="run"><FaIcon :icon="running ? 'spinner' : 'play'" :spin="running" /> {{ running ? 'Running…' : 'Run preview' }}</button>
     </div>
     <p class="muted note">Uses the saved draft (unsaved changes are saved first). The access is granted and audited like any read.</p>
     <p v-if="error" class="error">{{ error }}</p>

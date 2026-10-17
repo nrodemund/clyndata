@@ -96,13 +96,16 @@ engine.
 | Navigation | `nav` (icon/link bar), `button` (actions such as opening a window) |
 | Composition | `view` (embeds another view by reference) |
 
-Common element properties:
+Common element properties (`icon` takes a Font Awesome icon name such as
+`heart-pulse`, `lungs` or `droplet`; only icons registered in
+`frontend/src/icons.ts` are bundled, and unknown names are ignored):
 
 | Property | Meaning |
 | --- | --- |
 | `id` | optional, needed for selections |
 | `type` | the element type |
 | `label` | display label |
+| `icon` | icon of a tab, table or plot card header |
 | `layout` / `style` | presentation hints |
 | `context` | overrides for this element and its subtree |
 | `traces` | the items the element loads |

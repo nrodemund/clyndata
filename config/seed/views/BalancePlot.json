@@ -19,6 +19,7 @@
         "item": "Urine",
         "axis": "left"
       }
-    ]
+    ],
+    "icon": "droplet"
   }
 }

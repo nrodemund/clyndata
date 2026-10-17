@@ -33,7 +33,7 @@ async function render() {
       name,
       yaxis,
       connectgaps: true,
-      line: { color: s.color, width: 1.5, dash: s.dash ? 'dash' : 'solid' },
+      line: { color: s.color, width: 1.75, dash: s.dash ? 'dash' : 'solid' },
       ...(s.connectTo ? { fill: 'tonexty', fillcolor: withAlpha(s.color, 0.12) } : {}),
     };
   });
@@ -45,7 +45,8 @@ async function render() {
     margin: { l: 55, r: 55, t: props.options.title ? 40 : 15, b: 40 },
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { color: colors.text },
+    font: { color: colors.text, family: '"Inter Variable", system-ui, sans-serif', size: 12 },
+    hoverlabel: { font: { family: '"Inter Variable", system-ui, sans-serif' } },
     showlegend: props.options.legend !== false,
     legend: { orientation: 'h', y: -0.2 },
     barmode: 'overlay',
