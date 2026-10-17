@@ -26,3 +26,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 a { color: var(--cd-accent); }
+
+button { font: inherit; cursor: pointer; border: 1px solid var(--cd-border); background: var(--cd-surface); color: var(--cd-text); border-radius: 6px; padding: 0.35rem 0.8rem; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--cd-accent); border-color: var(--cd-accent); color: #fff; }

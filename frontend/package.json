@@ -11,6 +11,8 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "dompurify": "^3.4.17",
+    "monaco-editor": "^0.57.0",
     "pinia": "^4.0.3",
     "plotly.js-dist-min": "^4.1.2",
     "uplot": "^1.6.32",

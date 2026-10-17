@@ -61,6 +61,21 @@ export async function createPostgresDriver(conn) {
         client.release();
       }
     },
+    async del(ns, key) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("UPDATE config_meta SET value = value + 1 WHERE name = 'config_version'");
+        await client.query('DELETE FROM config_entries WHERE namespace = $1 AND key = $2', [ns, key]);
+        await bumpEpoch(client, ns);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
     async list(ns) {
       const { rows } = await pool.query('SELECT key, value_json, version FROM config_entries WHERE namespace = $1 ORDER BY key', [ns]);
       return rows.map((r) => ({ key: r.key, value: JSON.parse(r.value_json), version: Number(r.version) }));

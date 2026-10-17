@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useSessionStore } from '@/stores/session';
 import type { AccessLevel } from '@/api/client';
 
 const session = useSessionStore();
+const canStudio = computed(() => ['admin', 'superadmin'].includes(session.session?.maxLevel ?? ''));
 
 function onLevel(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
@@ -15,6 +17,7 @@ function onLevel(event: Event) {
     <RouterLink to="/" class="brand">clyndata</RouterLink>
     <nav>
       <RouterLink to="/">Patients</RouterLink>
+      <RouterLink v-if="canStudio" to="/studio/items">Item Studio</RouterLink>
       <RouterLink to="/system">System</RouterLink>
     </nav>
     <label v-if="session.elevatedLevels.length" class="mode">

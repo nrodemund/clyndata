@@ -7,3 +7,8 @@ declare module 'plotly.js-dist-min' {
   };
   export default Plotly;
 }
+
+declare module '*?worker' {
+  const WorkerFactory: new () => Worker;
+  export default WorkerFactory;
+}

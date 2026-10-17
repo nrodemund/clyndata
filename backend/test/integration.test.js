@@ -170,6 +170,23 @@ for (const backend of PG ? ['sqlite', 'postgres'] : ['sqlite']) {
     assert.equal(typo.status, 400);
     assert.equal(typo.body.error.code, 'invalid_config');
 
+    // Item Studio flow as admin: edit the raw document of an item with hidden server code
+    const raw = (await app.call('GET', '/items/BodyTemperature/doc?draft=1')).body;
+    assert.equal(raw.doc.transforms, undefined, 'server code hidden from admins');
+    assert.equal(raw.doc.serverCode.transforms, 1);
+    assert.ok(raw.doc.tests.length, 'admins see tests');
+    const edited = await app.call('PUT', '/items/BodyTemperature/draft', { ...raw.doc, display: { ...raw.doc.display, color: '#ff8800' } });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    const tested = (await app.call('POST', '/items/BodyTemperature/test?draft=1')).body;
+    assert.equal(tested.passed, tested.total, 'hidden transform kept in the draft');
+    await app.call('POST', '/session/mode', { level: 'superadmin' });
+    assert.equal((await app.call('GET', '/items/BodyTemperature/doc?draft=1')).body.doc.transforms.length, 1);
+    await app.call('POST', '/session/mode', { level: 'admin' });
+    assert.equal((await app.call('DELETE', '/items/BodyTemperature/draft')).body.deleted, false);
+    await app.call('PUT', '/items/Scratch/draft', { extends: 'HeartRate', label: 'scratch' });
+    assert.equal((await app.call('DELETE', '/items/Scratch/draft')).body.deleted, true, 'never published: discard deletes');
+    assert.equal((await app.call('GET', '/items/Scratch/doc')).status, 404);
+
     // limits: a child item with a tiny maxRows (superadmin, since limits are allowed for admins too)
     await app.call('PUT', '/items/HR_Limited/draft', { extends: 'HeartRate', limits: { maxRows: 5 } });
     await app.call('POST', '/items/HR_Limited/publish');

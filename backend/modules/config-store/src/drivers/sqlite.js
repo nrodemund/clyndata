@@ -7,6 +7,7 @@ import { SCHEMA } from '../schema.js';
  * @property {(ns: string, key: string) => Promise<any>} get
  * @property {(ns: string, key: string, value: any, user?: string) => Promise<number>} set  returns new config version
  * @property {(ns: string) => Promise<{ key: string, value: any, version: number }[]>} list
+ * @property {(ns: string, key: string, user?: string) => Promise<void>} del
  * @property {() => Promise<number>} version
  * @property {() => Promise<Record<string, number>>} epochs  cache domain epochs (docs/caching.md)
  * @property {(domain: string) => Promise<number>} bumpEpoch
@@ -28,6 +29,7 @@ export function createSqliteDriver(file) {
   for (const stmt of SCHEMA) db.exec(stmt);
 
   const getStmt = db.prepare('SELECT value_json FROM config_entries WHERE namespace = ? AND key = ?');
+  const delStmt = db.prepare('DELETE FROM config_entries WHERE namespace = ? AND key = ?');
   const listStmt = db.prepare('SELECT key, value_json, version FROM config_entries WHERE namespace = ? ORDER BY key');
   const versionStmt = db.prepare("SELECT value FROM config_meta WHERE name = 'config_version'");
   const bumpStmt = db.prepare("UPDATE config_meta SET value = value + 1 WHERE name = 'config_version'");
@@ -74,6 +76,18 @@ export function createSqliteDriver(file) {
         bumpEpoch(ns);
         db.exec('COMMIT');
         return version;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
+    async del(ns, key) {
+      db.exec('BEGIN');
+      try {
+        bumpStmt.run();
+        delStmt.run(ns, key);
+        bumpEpoch(ns);
+        db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');
         throw err;

@@ -6,8 +6,23 @@ import { applyFilters, completionOrder } from './util.js';
 
 export { applyFilters, completionOrder } from './util.js';
 
-/** Fields never sent to non-superadmins (server code, queries). */
-const SERVER_ONLY = ['read', 'write', 'transforms', 'tests'];
+/**
+ * Non-secret summary of an item's server code, shown to admins instead of the code.
+ * @param {Record<string, any>} item
+ */
+function codeSummary(item) {
+  return {
+    read: item.read ? { kind: item.read.kind, binds: Object.keys(item.read.bind ?? {}) } : null,
+    write: item.write ? { kind: item.write.kind } : null,
+    transforms: item.transforms?.length ?? 0,
+    trusted: item.trust === 'trusted',
+  };
+}
+
+/** Server-side code: only superadmins see it (admins get a summary). */
+const SERVER_CODE = ['read', 'write', 'transforms', 'trust'];
+/** Additionally hidden from viewers/editors: test fixtures. */
+const ADMIN_ONLY = ['tests'];
 const ITEM_ID = /^[A-Za-z][\w.-]{0,127}$/;
 const VIEW_ID = /^[A-Za-z][\w.[\]-]{0,127}$/;
 
@@ -38,8 +53,18 @@ export default function createContentDelivery() {
     return result;
   };
 
-  /** @param {Record<string, any>} item */
-  const publicItem = (item) => Object.fromEntries(Object.entries(item).filter(([k]) => !SERVER_ONLY.includes(k)));
+  /**
+   * What a session may see of an item document: superadmins everything, admins all
+   * but server code (plus a summary of it), everyone else neither code nor tests.
+   * @param {Record<string, any>} item @param {any} session
+   */
+  const visibleItem = (item, session) => {
+    if (levelAtLeast(session.activeLevel, 'superadmin')) return item;
+    const hidden = levelAtLeast(session.activeLevel, 'admin') ? SERVER_CODE : [...SERVER_CODE, ...ADMIN_ONLY];
+    const out = Object.fromEntries(Object.entries(item).filter(([k]) => !hidden.includes(k)));
+    if (levelAtLeast(session.activeLevel, 'admin')) out.serverCode = codeSummary(item);
+    return out;
+  };
 
   /** @param {URLSearchParams} query @param {any} session @param {import('@clyndata/core').AccessLevel} draftLevel */
   function versionOpts(query, session, draftLevel) {
@@ -64,11 +89,17 @@ export default function createContentDelivery() {
   }
 
   /**
-   * Validate and authorize an item draft.
+   * Validate and authorize an item draft. Admins do not see server code, so code
+   * fields they did not send are kept from the current draft / latest version.
    * @param {string} id @param {any} body @param {any} session
    */
   async function checkItemDraft(id, body, session) {
-    const doc = { ...body, id };
+    const { serverCode: _summary, ...rest } = body ?? {};
+    const doc = { ...rest, id };
+    if (!levelAtLeast(session.activeLevel, 'superadmin')) {
+      const current = (await config().docGet('items', id, { draft: true }))?.doc ?? {};
+      for (const f of SERVER_CODE) if (!(f in doc) && f in current) doc[f] = current[f];
+    }
     assertValid(SCHEMAS.item, doc, `item "${id}"`);
     const parent = doc.extends ? await resolveItem(doc.extends, async (i) => (await config().docGet('items', i))?.doc ?? null) : null;
     const previous = (await config().docGet('items', id))?.doc ?? null;
@@ -139,7 +170,26 @@ export default function createContentDelivery() {
         path: '/items/:id',
         async handler({ params, query, session }) {
           const item = await engine.loadItem(params.id, versionOpts(query, session, 'admin'));
-          return levelAtLeast(session.activeLevel, 'superadmin') ? item : publicItem(item);
+          return visibleItem(item, session);
+        },
+      },
+      {
+        // Raw (unresolved) document for editing: the draft if there is one (?draft=1), a version, or the latest.
+        method: 'GET',
+        path: '/items/:id/doc',
+        level: 'admin',
+        async handler({ params, query, session }) {
+          const { draft, version } = versionOpts(query, session, 'admin');
+          const got = await config().docGet('items', params.id, { draft, version });
+          if (!got) throw httpError(404, 'unknown_item', `Unknown item "${params.id}"`);
+          const history = await config().docHistory('items', params.id);
+          return {
+            doc: visibleItem(got.doc, session),
+            version: got.version,
+            draft: got.draft,
+            hasDraft: history.hasDraft,
+            latestVersion: history.versions.at(-1)?.version ?? null,
+          };
         },
       },
       {

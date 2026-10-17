@@ -61,10 +61,15 @@ export function createVersionedDocs(driver) {
     async discardDraft(ns, id, user) {
       assertNs(ns);
       const entry = await load(ns, id);
-      if (!entry?.draft) return { id, discarded: false };
+      if (!entry?.draft) return { id, discarded: false, deleted: false };
+      // A document that was never published only exists as its draft: discarding deletes it.
+      if (!entry.published.length) {
+        await driver.del(ns, id, user);
+        return { id, discarded: true, deleted: true };
+      }
       entry.draft = null;
       await driver.set(ns, id, entry, user);
-      return { id, discarded: true };
+      return { id, discarded: true, deleted: false };
     },
 
     /** @param {string} ns @param {string} id */
@@ -85,7 +90,16 @@ export function createVersionedDocs(driver) {
       return (await driver.list(ns)).map(({ key, value }) => {
         const latest = value.published.at(-1);
         const doc = latest?.doc ?? value.draft ?? {};
-        return { id: key, label: doc.label, category: doc.category, extends: doc.extends, latestVersion: latest?.version ?? null, hasDraft: Boolean(value.draft) };
+        return {
+          id: key,
+          label: doc.label,
+          category: doc.category,
+          extends: doc.extends,
+          abstract: doc.abstract === true,
+          datatype: doc.datatype,
+          latestVersion: latest?.version ?? null,
+          hasDraft: Boolean(value.draft),
+        };
       });
     },
   };

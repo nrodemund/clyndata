@@ -37,6 +37,33 @@ export interface Health {
   modules: Record<string, { status: string; [k: string]: unknown }>;
 }
 
+export interface ItemListEntry {
+  id: string;
+  label?: string;
+  category?: string;
+  extends?: string;
+  abstract: boolean;
+  datatype?: string;
+  latestVersion: number | null;
+  hasDraft: boolean;
+}
+
+export interface ItemDocResponse {
+  doc: Record<string, unknown> & { serverCode?: { read: { kind: string; binds: string[] } | null; write: unknown; transforms: number; trusted: boolean } };
+  version: number | null;
+  draft: boolean;
+  hasDraft: boolean;
+  latestVersion: number | null;
+}
+
+export interface ItemTestReport {
+  item: string;
+  version: number | null;
+  passed: number;
+  total: number;
+  results: { name: string; ok: boolean; error?: string; data?: unknown }[];
+}
+
 let token: string | null = null;
 export const setToken = (t: string | null) => (token = t);
 
@@ -92,5 +119,24 @@ export const api = {
     request<T>('GET', `/views/${enc(id)}${opts.draft ? '?draft=1' : opts.version ? `?version=${opts.version}` : ''}`),
   views: () => request<{ id: string; label?: string; extends?: string; latestVersion: number | null; hasDraft: boolean }[]>('GET', '/views'),
   logout: () => request('DELETE', '/session'),
+  schema: (name: 'item' | 'view' | 'datatype' | 'coreConfig') => request<Record<string, unknown>>('GET', `/schemas/${name}`),
+
+  // Item Studio (admin+, config mode)
+  items: () => request<ItemListEntry[]>('GET', '/items'),
+  item: (id: string, opts: { draft?: boolean } = {}) =>
+    request<Record<string, unknown>>('GET', `/items/${enc(id)}${opts.draft ? '?draft=1' : ''}`),
+  itemDoc: (id: string, opts: { draft?: boolean; version?: number } = {}) =>
+    request<ItemDocResponse>('GET', `/items/${enc(id)}/doc${opts.version ? `?version=${opts.version}` : opts.draft ? '?draft=1' : ''}`),
+  saveItemDraft: (id: string, doc: Record<string, unknown>) =>
+    request<{ id: string; draft: boolean; latestVersion: number | null }>('PUT', `/items/${enc(id)}/draft`, doc),
+  publishItem: (id: string) => request<{ id: string; version: number }>('POST', `/items/${enc(id)}/publish`),
+  discardItemDraft: (id: string) => request<{ id: string; discarded: boolean; deleted: boolean }>('DELETE', `/items/${enc(id)}/draft`),
+  itemHistory: (id: string) =>
+    request<{ id: string; hasDraft: boolean; versions: { version: number; publishedAt: string; publishedBy: string }[] }>(
+      'GET',
+      `/items/${enc(id)}/history`,
+    ),
+  testItem: (id: string, opts: { draft?: boolean } = {}) =>
+    request<ItemTestReport>('POST', `/items/${enc(id)}/test${opts.draft ? '?draft=1' : ''}`),
   resetCache: (domain: 'views' | 'items' | 'data' | 'all') => request('POST', '/cache/reset', { domain }),
 };

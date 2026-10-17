@@ -57,6 +57,13 @@ test('versioned documents: draft, publish, history, pinned versions', async () =
   assert.deepEqual((await docs.history('items', 'A')).versions.map((v) => v.version), [1, 2]);
   await assert.rejects(docs.publish('items', 'A', 'ed'), /no draft/);
   await assert.rejects(docs.get('secrets', 'x'), /not a versioned namespace/);
-  assert.deepEqual(await docs.list('items'), [{ id: 'A', label: 'two', category: undefined, extends: undefined, latestVersion: 2, hasDraft: false }]);
+  assert.deepEqual(await docs.list('items'), [
+    { id: 'A', label: 'two', category: undefined, extends: undefined, abstract: false, datatype: undefined, latestVersion: 2, hasDraft: false },
+  ]);
+  await docs.saveDraft('items', 'B', { label: 'new' }, 'ed');
+  assert.deepEqual(await docs.discardDraft('items', 'B', 'ed'), { id: 'B', discarded: true, deleted: true });
+  assert.equal((await docs.list('items')).length, 1);
+  await docs.saveDraft('items', 'A', { label: 'three' }, 'ed');
+  assert.deepEqual(await docs.discardDraft('items', 'A', 'ed'), { id: 'A', discarded: true, deleted: false });
   await d.close();
 });
