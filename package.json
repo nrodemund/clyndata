@@ -13,8 +13,8 @@
     "backend/modules/*"
   ],
   "scripts": {
-    "start": "node backend/packages/cli/src/bin.js start",
-    "start:module": "node backend/packages/cli/src/bin.js start --modules",
+    "start": "node --disable-warning=ExperimentalWarning backend/packages/cli/src/bin.js start",
+    "start:module": "node --disable-warning=ExperimentalWarning backend/packages/cli/src/bin.js start --modules",
     "dev:frontend": "npm run dev --workspace frontend",
     "build:frontend": "npm run build --workspace frontend",
     "test": "node --test \"backend/**/*.test.js\"",

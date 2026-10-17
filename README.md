@@ -68,7 +68,7 @@ npm start                 # backend on :8080; imports config/seed (items, views)
 npm run dev:frontend      # Vite dev server on :5173, proxies /api to :8080
 ```
 
-Open <http://localhost:5173>, pick a patient, and the configured
+Open <http://localhost:5173> (the dev server; port 8080 is the API and serves the UI only after `npm run build:frontend`), pick a patient, and the configured
 `PatientOverview` view shows demographics, ICU stays and vitals plots (uPlot and
 Plotly). The admin console runs on <http://localhost:8090>.
 

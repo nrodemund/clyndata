@@ -151,9 +151,23 @@ export default function createGateway() {
     }
 
     if (frontendDir && req.method === 'GET') return serveStatic(res, frontendDir, url.pathname);
+    if (!frontendDir && req.method === 'GET' && url.pathname === '/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end(NO_FRONTEND_PAGE);
+    }
     fail(404, 'not_found', 'not found');
   }
 }
+
+/** Shown on "/" when no frontend build is available (development). */
+const NO_FRONTEND_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>clyndata API</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:3rem auto;padding:0 1rem;color:#0f172a}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px}@media(prefers-color-scheme:dark){body{background:#0b1220;color:#e2e8f0}code{background:#1e293b}}</style>
+</head><body><h1>clyndata backend is running</h1>
+<p>This port serves the API (<a href="/api/health">/api/health</a>). The web frontend is not built yet:</p>
+<ul><li>Development: run <code>npm run dev:frontend</code> and open <a href="http://localhost:5173">http://localhost:5173</a></li>
+<li>Or build it once with <code>npm run build:frontend</code> and restart; then this port serves the frontend too.</li></ul>
+</body></html>`;
 
 /**
  * @param {import('node:http').ServerResponse} res
