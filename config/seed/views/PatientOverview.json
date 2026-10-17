@@ -92,6 +92,22 @@
                 }
               }
             ]
+          },
+          {
+            "type": "tab",
+            "label": "Balance",
+            "children": [
+              {
+                "type": "view",
+                "ref": "BalancePlot",
+                "context": {
+                  "timerange": {
+                    "from": "-72h",
+                    "to": "now"
+                  }
+                }
+              }
+            ]
           }
         ]
       }

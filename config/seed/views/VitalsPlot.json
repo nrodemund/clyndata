@@ -11,7 +11,7 @@
           "label": "mmHg · /min"
         },
         "right": {
-          "label": "°C · ml"
+          "label": "°C"
         }
       }
     },
@@ -34,11 +34,6 @@
       {
         "key": "temp",
         "item": "BodyTemperature",
-        "axis": "right"
-      },
-      {
-        "key": "urine",
-        "item": "Urine",
         "axis": "right"
       }
     ]

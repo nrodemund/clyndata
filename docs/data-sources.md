@@ -81,6 +81,29 @@ source on a writable connection (e.g. `clyndata`, SQLite in minimal setups,
 PostgreSQL otherwise) for annotations, scores and documentation, and items read
 it like any other source.
 
+## Time
+
+The backend works in **UTC**. Many clinical warehouses store local time
+without a zone. For those, set the data source's `timezone`:
+
+```json
+"dataSources": { "icu": { "connection": "icu-pg", "profile": "omop-cdm-5.4", "timezone": "Europe/Berlin" } }
+```
+
+Bound times are converted to local time for queries, and time columns are
+converted back to UTC ISO. Daylight-saving edges are handled deterministically:
+a local time that exists twice (autumn) maps to the earlier instant, and one
+that does not exist (spring) is shifted forward. Timestamps stored with a zone
+(`timestamptz`, ISO with offset) are used as they are. PostgreSQL sessions run
+with `TimeZone=UTC`.
+
+## Typed context keys
+
+Context values (patient, case, study ids) are typed per data source and checked
+once, when a grant is created: `integer`, `string` or `uid` (DICOM UID). The
+profile declares defaults (OMOP: `patientid`, `caseid`, `departmentid` are
+integers), and a data source can override them with `contextKeys`.
+
 ## Transport security
 
 Every connection should be encrypted:
@@ -94,14 +117,16 @@ See [security.md](security.md).
 ## SQL dialect adapters (kind `sql`)
 
 Items of kind `sql` use named parameters (`:patientid`). The adapter binds
-them positionally in its dialect's style (`?`, `$1`, `@p1`).
+them positionally in its dialect's style (`?`, `$1`, `@p1`). Schema roles in
+item SQL (`{{cdm}}.measurement`) are replaced by the data source's schema
+names (`schemas: { "cdm": "omop" }`), so one item works on every installation.
 
 | Dialect | Driver (optional peer dependency) | Notes |
 | --- | --- | --- |
-| `postgres` | `pg` | recommended for large OMOP instances |
+| `postgres` | `pg` | **implemented**: pool, TLS, read-only sessions, statement timeout, row limit; recommended for large OMOP instances |
 | `mssql` | `mssql` (tedious) | common for hospital data warehouses |
 | `mysql` | `mysql2` | MySQL / MariaDB |
-| `sqlite` | `node:sqlite` (built in) | demo data, tests, small exports |
+| `sqlite` | `node:sqlite` (built in) | **implemented**: demo data, tests, local datasets; no statement timeout (synchronous) |
 
 Every adapter must:
 

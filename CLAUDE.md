@@ -20,5 +20,11 @@ Guidance for AI agents working in this repository.
 - Access levels (viewer < contributor < editor < admin < superadmin) are enforced in the backend
   via `route.level`; the frontend only mirrors them.
 - Connections must support TLS; module-to-module calls are REST/JSON on `/internal/v1` (token/mTLS).
-- Checks: `npm test` (backend, node --test) and `npm run build:frontend` (vue-tsc + vite).
+- Checks: `npm run check` (lint, type check incl. backend `checkJs`, tests, frontend build);
+  `npm run test:pg` with a PostgreSQL URL for the PostgreSQL variants. Keep all of them clean.
+- Backend works in UTC only; data sources declare `timezone` for naive timestamps (ADR-0011).
+- Items/views/datatypes are versioned documents validated by JSON schemas in
+  `backend/packages/core/src/schemas/`; the shipped configuration lives in `config/seed/` (ADR-0012).
+- Throw `httpError(status, code, message)` for expected errors; never leak internals in responses.
+- Use only synthetic data (`npm run demo:data`); never commit data files.
 - Update the docs in `docs/` when behavior or configuration changes.

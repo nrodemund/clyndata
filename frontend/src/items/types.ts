@@ -40,6 +40,7 @@ export interface ItemCode {
 /** Public item definition (GET /api/items/:id for non-superadmins). */
 export interface ItemInfo {
   id: string;
+  version?: number | null;
   lineage: string[];
   abstract: boolean;
   label?: string;
@@ -59,7 +60,11 @@ export interface ItemInfo {
 export interface ItemRequest {
   key?: string;
   item: string;
+  /** pin a published version of the item */
+  version?: number;
   params?: Record<string, unknown>;
+  /** upper bound for time-series points (downsampling) */
+  maxPoints?: number;
 }
 
 export interface ItemResult<T = unknown> {
@@ -71,7 +76,9 @@ export interface ItemResult<T = unknown> {
   cached?: boolean;
   ms: number;
   status?: number;
-  error?: string;
+  error?: { code: string; message: string };
+  version?: number | null;
+  downsampled?: { from: number; to: number };
 }
 
 export interface Grant {

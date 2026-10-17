@@ -39,6 +39,7 @@ export interface ItemBinding {
   /** display overrides (color, axis, line, connectTo, ...) on top of the item's display defaults */
   style?: Record<string, unknown>;
   axis?: string;
+  label?: string;
 }
 
 export interface OpenAction {

@@ -51,6 +51,37 @@ view patient-overview            contextType: patient   context: { dataSource, p
 
 Complete examples are in [`config/examples/views/`](../config/examples/views/).
 
+## Inheritance: generic and derived views
+
+A view can **extend** another view. Documents are deep-merged: objects are
+merged recursively, while arrays and plain values are replaced, and the
+derived view wins. Abstract views are templates and cannot be opened
+directly. The renderer is chosen by the view:
+
+```json
+{ "id": "GenericPlotView[uPlot]", "abstract": true, "contextType": "patient",
+  "body": { "type": "plot", "renderer": "uplot", "options": { "height": 320, "legend": true }, "traces": [] } }
+
+{ "id": "VitalsPlot", "extends": "GenericPlotView[uPlot]",
+  "body": { "title": "Vitals", "options": { "axes": { "right": { "label": "°C" } } },
+            "traces": [ { "item": "RR_Art_Syst" }, { "item": "RR_Art_Dia", "style": { "connectTo": "sys" } }, … ] } }
+```
+
+| Generic view | Renderer | Strengths |
+| --- | --- | --- |
+| `GenericPlotView[uPlot]` | uPlot (canvas, ~50 kB) | very fast with large time series, the default for vitals |
+| `GenericPlotView[plotly]` | Plotly (SVG/WebGL, ~4.6 MB, loaded on demand) | rich interaction, zoom/export, more chart types |
+
+Plot options: `title`, `options.height`, `options.legend`,
+`options.axes.left/right.label`. Per trace: `item`, `key`, `label`, `axis`
+(`left`/`right`), `style` (`color`, `line: dashed`, `chart: bar`,
+`connectTo: <key>` fills the area to another trace). Defaults come from the
+item's `display`.
+
+The seed (`config/seed/views`) contains both generic plot views, the derived
+`VitalsPlot`, `VitalsPlot[plotly]`, `RespirationPlot` and `BalancePlot`, and
+`PatientOverview`, which combines them in tabs.
+
 ## Elements
 
 Each element is a JSON object with a `type`. Element types are a **plugin
@@ -60,8 +91,8 @@ engine.
 
 | Group | Types (initial set) |
 | --- | --- |
-| Containers | `vbox`, `hbox`, `flex`, `grid`, `tabs` / `tab`, `split`, `panel` |
-| Content | `label`, `value`, `plot`, `table`, `flowsheet`, `timeline`, `dicom-viewer` |
+| Containers | `vbox`, `hbox`, `panel`, `tabs` / `tab` *(implemented)*; `grid`, `split` *(planned)* |
+| Content | `label`, `table`, `plot` *(implemented)*; `value`, `flowsheet`, `timeline`, `dicom-viewer` *(planned)* |
 | Navigation | `nav` (icon/link bar), `button` (actions such as opening a window) |
 | Composition | `view` (embeds another view by reference) |
 
@@ -180,12 +211,14 @@ code is the same in all hosts (`frontend/src/windows/manager.ts`).
 - A reference without a version resolves to the **latest published** version.
   You can pin a version: `{ "ref": "bp-plot", "version": 3 }`.
 - Drafts are only visible to editors in config mode (preview, `?draft=1`).
-- History is kept for audits, and views can be exported and imported as JSON
-  files.
+- History is kept for audits. Views can be exported and imported as JSON
+  files (see [items.md](items.md#files-config-as-code)).
 - **Live configuration without push:** changes take effect when the frontend
   reloads, or when a view polls for its configuration (`reloadSeconds`).
   Backend caches follow within seconds (see [caching.md](caching.md)).
+- Views are validated against the view JSON schema on save.
 
-API: `GET /api/views/:id` (latest published, `?version=n`, `?draft=1`),
-`PUT /api/views/:id/draft` (editor), `POST /api/views/:id/publish` (editor).
-Storage: config store, namespace `views`.
+API: `GET /api/views` (catalog), `GET /api/views/:id` (resolved, latest
+published, `?version=n`, `?draft=1`), `GET /api/views/:id/history`,
+`PUT /api/views/:id/draft`, `POST /api/views/:id/publish`,
+`DELETE /api/views/:id/draft` (editor). Storage: config store, namespace `views`.

@@ -15,3 +15,6 @@ Each record has the sections Status, Context, Decision and Consequences.
 | [0008](0008-item-code-authoring-and-sandbox.md) | Item code: superadmin-authored, sandboxed, trusted only by config | accepted |
 | [0009](0009-typed-context-grants.md) | Typed context grants: narrow, never expand | accepted |
 | [0010](0010-cache-domains-without-push.md) | Cache domains with epochs, no push to the frontend | accepted |
+| [0011](0011-utc-backend-display-timezone.md) | UTC in the backend, display time zone in the frontend | accepted |
+| [0012](0012-config-as-code-and-versioning.md) | Versioned configuration documents, editable as files | accepted |
+| [0013](0013-plot-renderer-per-view.md) | Plot renderer is chosen by the view | accepted |

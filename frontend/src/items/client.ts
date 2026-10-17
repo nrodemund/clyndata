@@ -1,4 +1,4 @@
-import { request, authHeaders } from '@/api/client';
+import { request, authHeaders, apiError } from '@/api/client';
 import type { Grant, ItemInfo, ItemRequest, ItemResult } from './types';
 import { runPostprocess } from './postprocess';
 
@@ -25,10 +25,30 @@ export function itemInfo(id: string): Promise<ItemInfo> {
   return p;
 }
 
-/** Request a typed parent context, e.g. { type: "patient", keys: { dataSource, patientid } }. */
+const grants = new Map<string, Promise<Grant>>();
+
+/**
+ * Request a typed parent context, e.g. { type: "patient", keys: { dataSource, patientid } }.
+ * Grants are reused for the same typed context (each new grant is audited) until they expire.
+ */
 export function requestGrant(type: string, keys: Record<string, string | number>): Promise<Grant> {
-  return request<Grant>('POST', '/grants', { type, keys });
+  const id = `${type}:${JSON.stringify(Object.entries(keys).sort())}`;
+  const existing = grants.get(id);
+  if (existing) {
+    return existing.then((g) => {
+      if (Date.parse(g.expiresAt) - Date.now() > 60_000) return g;
+      grants.delete(id);
+      return requestGrant(type, keys);
+    });
+  }
+  const p = request<Grant>('POST', '/grants', { type, keys });
+  p.catch(() => grants.delete(id));
+  grants.set(id, p);
+  return p;
 }
+
+/** Forget cached grants (e.g. after a 403 "grant_missing" or logout). */
+export const forgetGrants = () => grants.clear();
 
 /**
  * Query several items for one granted context. Results arrive as they are ready
@@ -39,6 +59,7 @@ export async function queryItems(
   context: Record<string, unknown>,
   requests: ItemRequest[],
   onResult: (r: ItemResult) => void,
+  opts: { preview?: boolean; signal?: AbortSignal } = {},
 ): Promise<void> {
   const res = await fetch('/api/items/query', {
     method: 'POST',
@@ -47,9 +68,10 @@ export async function queryItems(
       ...authHeaders(),
       ...(Date.now() < reloadUntil ? { 'x-clyndata-reload': '1' } : {}),
     },
-    body: JSON.stringify({ grant, context, requests }),
+    body: JSON.stringify({ grant, context, requests, preview: opts.preview }),
+    signal: opts.signal,
   });
-  if (!res.ok || !res.body) throw new Error(`items query failed: HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw await apiError(res, 'items query');
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
@@ -75,7 +97,7 @@ async function deliver(result: ItemResult, onResult: (r: ItemResult) => void) {
       try {
         result = { ...result, data: await runPostprocess(info.postprocess, result.data) };
       } catch (e) {
-        result = { ...result, ok: false, error: `post-process failed: ${String(e)}` };
+        result = { ...result, ok: false, error: { code: 'postprocess_failed', message: `post-process failed: ${String(e)}` } };
       }
     }
   }

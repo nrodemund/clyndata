@@ -103,7 +103,7 @@ export default function createCache() {
         path: '/cache/reset',
         level: 'admin',
         async handler({ body, session }) {
-          const domains = body?.domain === 'all' ? ['views', 'items', 'data', 'grants'] : [String(body?.domain ?? '')];
+          const domains = body?.domain === 'all' ? ['views', 'items', 'data'] : [String(body?.domain ?? '')];
           if (!domains.every((d) => /^[a-z][a-z0-9-]{0,31}$/.test(d))) throw Object.assign(new Error('invalid domain'), { status: 400 });
           ctx.logger.info('cache domain reset', { user: session.user, domains });
           return Promise.all(domains.map(resetDomain));

@@ -25,6 +25,10 @@ Certificates and keys are secret refs (`{ "file": … }`, `{ "env": … }`).
 - **Context grants** are enforced per item request (narrowing only), see
   [access-control.md](access-control.md).
 - **Audit** of grants, reads, writes and configuration changes.
+- **Errors** never expose internals: unexpected errors return `500
+  internal_error` with a request id, and details go to the log only.
+- PostgreSQL connections that are not `writable` run with
+  `default_transaction_read_only=on`.
 
 ## Secrets
 

@@ -70,6 +70,19 @@ reverse proxy. Use HTTPS and a token or mTLS for module-to-module calls in
 distributed setups (`internal`). Set `tls.required` on database connections.
 See [security.md](security.md).
 
+## Secure processing environments
+
+clyndata is meant to run inside isolated environments (e.g. a hospital's
+secure processing environment) without internet access:
+
+- All frontend libraries (Vue, uPlot, Plotly) are bundled at build time. No
+  CDN or external fonts are used at runtime.
+- The backend has no outbound calls except to configured connections.
+- Build the frontend and install dependencies outside, then copy the result
+  (or container images) in. `npm ci --omit=dev` plus `frontend/dist` is enough
+  to run.
+- Use only synthetic data (`npm run demo:data`) outside the environment.
+
 ## Desktop app (planned)
 
 An Electron shell (`desktop/`, later) loads the same frontend from the

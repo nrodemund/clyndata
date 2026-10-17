@@ -20,6 +20,7 @@ config/
 ├── clyndata.json               core config file (committed defaults for minimal mode)
 ├── local.json                  optional local overrides (git-ignored)
 ├── clyndata.config.sqlite      default config store (git-ignored, created on first start)
+├── seed/                       items, views, datatypes as JSON files, imported on start
 ├── profiles/
 │   └── omop-cdm-5.4.json       data-model profile shipped with clyndata
 └── examples/                   reference configs: production core config, items, views
@@ -41,6 +42,22 @@ Each step overrides the one before it:
 You can move the config directory with `CLYNDATA_CONFIG_DIR` or `--config`.
 A production setup can therefore be configured entirely through environment
 variables, without any edits in the frontend or admin console.
+
+## Validation
+
+The resolved core config (file + `local.json` + environment) is validated
+against a JSON schema at startup (`backend/packages/core/src/schemas/`). Typos
+and wrong types stop the start with a list of problems:
+
+```
+clyndata: Invalid core config (config file, local.json, CLYNDATA_* env):
+  server.port: must be integer
+  sever: is not a known setting (typo?)
+```
+
+Add `"$schema": "../backend/packages/core/src/schemas/core-config.schema.json"`
+to get completion in editors. Items, views and datatypes are validated in the
+same way on save and on seed import.
 
 ## Secrets
 
@@ -102,9 +119,16 @@ The admin console and frontend only ever show masked values.
     "pacs": { "label": "Radiology", "connection": "pacs-main", "profile": "dicom-study" }
   },
 
+  "seed":   { "dir": "seed", "mode": "missing" },     // "missing" | "overwrite" | "off"
+  "limits": { "maxRows": 100000, "statementTimeoutMs": 15000, "maxResultBytes": 20971520, "maxPoints": 5000 },
+
   "logging": { "level": "info", "format": "pretty" }
 }
 ```
+
+Data sources additionally take `timezone` (IANA zone of timestamps stored
+without zone, default `UTC`) and `contextKeys` (types of context keys). See
+[data-sources.md](data-sources.md#time).
 
 The shipped `clyndata.json` is set up for a **local demo**: it binds to
 `127.0.0.1`, uses `autoLogin: true`, has no connections, and generates a
@@ -130,13 +154,21 @@ other instances drop the affected cache entries within seconds (see
 
 | Namespace | Content | Edited by (level) |
 | --- | --- | --- |
-| `views` | view documents: draft + published versions, see [views.md](views.md) | editor |
+| `views` | view documents: draft + published versions, inheritance, see [views.md](views.md) | editor |
 | `items` | items, see [items.md](items.md) | code: superadmin, children without code: admin |
 | `datatypes` | custom item datatypes (extend a built-in, add a schema) | superadmin |
 | `departments` | departments: members, data sources, views, patient scope | admin |
 | `users` | users and their maximum level (default: only the superuser) | admin (up to editor), superadmin |
 | `dataSources` | additional data sources created in the frontend (planned) | superadmin |
 | `profiles` | per-data-source overrides of profile mappings | superadmin |
-| `security` | superuser password hash, audit log references | system |
+| `security` | superuser password hash | system |
 | `ui` | default layouts, locale, branding | admin |
 | `personal` | per-user favorites and window layouts | viewer |
+
+Besides the versioned entries, the store has a **state table** for sessions
+and context grants, with expiry. These must not be evicted like cache entries,
+must survive restarts, and are shared between instances when PostgreSQL is used.
+
+The shipped `clyndata.json` uses the synthetic demo dataset
+(`npm run demo:data` creates `data/demo-omop.sqlite`) as data source `demo`
+and imports `config/seed/` on first start.

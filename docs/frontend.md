@@ -46,8 +46,27 @@ Screens are **configured views**, not hard-coded pages. See [views.md](views.md)
   references, declared defaults and required keys, parameter binding.
 - `viewengine/registry.ts`: element type registry. Each element type
   (vbox, tabs, plot, …) is a Vue component registered under its `type`.
-- Planned (M1): a recursive renderer, selection publishing, a window manager
-  for views opened as windows, and the view editor in config mode.
+- `viewengine/ViewHost.vue`: loads a resolved view, builds its context
+  (parent, overrides, defaults, selections), requests the grant for its
+  context type, polls its configuration (`reloadSeconds`), and renders the
+  body.
+- `viewengine/ElementRenderer.vue` (`<CdElement>`): renders any element,
+  including nested `view` references and element-level context overrides.
+- `viewengine/useItems.ts`: loads the items (traces) of an element as one
+  streamed batch and reloads when the context or grant changes.
+- Elements: `vbox`, `hbox`, `panel`, `tabs`, `label`, `table` (tables,
+  key/value, selections), `plot`.
+- **Plot renderers** (chosen by the view, `body.renderer`): `uplot`
+  (`charts/UPlotChart.vue`) and `plotly` (`charts/PlotlyChart.vue`, loaded on
+  demand). Both get the same normalized series. Planned: window manager, view
+  editor.
+
+## Time zones
+
+The backend delivers UTC ISO times. The frontend shows them in the **display
+time zone**: the browser's zone, which can be changed per browser on the System
+page. uPlot uses `tzDate`, and Plotly gets wall-clock strings in that zone,
+because Plotly has no time zone support.
 
 ## Items in the frontend
 

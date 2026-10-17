@@ -7,6 +7,10 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    // Plotly (~4.6 MB) is its own chunk, loaded only by views that use the plotly renderer.
+    chunkSizeWarningLimit: 5000,
+  },
   server: {
     port: 5173,
     proxy: {

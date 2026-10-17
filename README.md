@@ -52,35 +52,36 @@ clyndata/
 │   │   ├── data-connector/   connections of kind sql: mssql, postgres, mysql, sqlite
 │   │   └── schema-mapping/   data-model profiles (OMOP CDM …) → clyndata view model
 │   └── python/               optional Python modules (analytics, NLP, heavy compute)
-├── config/                   core config file, profiles, examples (items, views), local config store
+├── config/                   core config file, profiles, seed (items, views), examples
+├── scripts/                  synthetic OMOP dataset generator
 └── docs/                     architecture, configuration, modules, deployment, ADRs
 ```
 
-## Quick start (minimal mode)
+## Quick start (local dataset viewing)
 
 Requirements: Node.js ≥ 22.13 (uses the built-in `node:sqlite`).
 
 ```bash
 npm install
-npm start                 # all backend modules in one process on :8080
+npm run demo:data         # synthetic OMOP dataset (no real patients) → data/demo-omop.sqlite
+npm start                 # backend on :8080; imports config/seed (items, views) on first start
 npm run dev:frontend      # Vite dev server on :5173, proxies /api to :8080
 ```
 
-Then open <http://localhost:5173>. Check the backend with
-`curl localhost:8080/api/health`. The admin console runs on
-<http://localhost:8090>.
+Open <http://localhost:5173>, pick a patient, and the configured
+`PatientOverview` view shows demographics, ICU stays and vitals plots (uPlot and
+Plotly). The admin console runs on <http://localhost:8090>.
 
-In demo mode (`auth.autoLogin`), every browser is logged in as the single
-superuser at normal level. Use the mode switch in the header to enter config
-mode. The generated superuser password is printed once to the log on first
-start. To see data, add a connection and a data source to
-`config/local.json`; see [docs/data-sources.md](docs/data-sources.md).
-
-Run only some modules in this process (for example on a dedicated cache or
-data node):
+In this local mode (`auth.autoLogin`, bound to 127.0.0.1), the browser is
+logged in as the single superuser. Use the header switch to enter config mode.
+To view your own dataset, add a connection and data source to
+`config/local.json` (see [docs/data-sources.md](docs/data-sources.md)), then add
+or adapt items in `config/seed/` or in config mode.
 
 ```bash
-npm run start:module -- data-connector,cache
+npm run check             # lint, type check, tests, frontend build
+npm run test:pg           # also against PostgreSQL (CLYNDATA_TEST_PG_URL)
+node backend/packages/cli/src/bin.js export --out my-config   # items/views as files
 ```
 
 ## Documentation
@@ -90,7 +91,7 @@ npm run start:module -- data-connector,cache
 | [docs/architecture.md](docs/architecture.md) | Overall architecture, run modes, request flow |
 | [docs/core.md](docs/core.md) | Core process: core config file, connections & credentials, module registration |
 | [docs/views.md](docs/views.md) | Views, elements, context, embedding vs. windows, versioning |
-| [docs/access-levels.md](docs/access-levels.md) | Superuser, access levels (reader → superadmin), config mode, departments |
+| [docs/access-levels.md](docs/access-levels.md) | Superuser, access levels (viewer → superadmin), config mode, departments |
 | [docs/admin-console.md](docs/admin-console.md) | Optional backend admin console: basic config, profiling, statistics |
 | [docs/modules.md](docs/modules.md) | Module contract and description of each module |
 | [docs/configuration.md](docs/configuration.md) | `config/` folder, core config file, secrets, config store, env overrides |
@@ -101,6 +102,6 @@ npm run start:module -- data-connector,cache
 | [docs/caching.md](docs/caching.md) | Cache tiers, keys, invalidation |
 | [docs/deployment.md](docs/deployment.md) | From single process to multi-server deployments |
 | [docs/frontend.md](docs/frontend.md) | Frontend structure and conventions |
-| [docs/development.md](docs/development.md) | Dev setup, conventions, adding a module |
+| [docs/development.md](docs/development.md) | Dev setup, checks, tests, synthetic dataset, conventions |
 | [docs/roadmap.md](docs/roadmap.md) | Planned milestones |
 | [docs/adr/](docs/adr/) | Architecture Decision Records |

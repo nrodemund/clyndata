@@ -37,7 +37,11 @@ POST /api/grants { "type": "patient", "keys": { "dataSource": "icu", "patientid"
 - The **policy** for the type decides. The skeleton allows everything. The
   planned policies are department membership, treatment relationship,
   time-limited access, and break-the-glass with a mandatory reason.
-- A grant is bound to the user, cached (`grants` cache domain) and expires
+- Grant keys are **typed** per data source (`integer`, `string`, DICOM `uid`)
+  and checked when the grant is created. An id like `"1 OR 1=1"` is rejected
+  with `400 invalid_context_key`.
+- A grant is bound to the user, stored in the state table (it survives
+  restarts and is shared between instances) and expires
   (`auth.grantTtlSeconds`, default 8 h).
 - Every grant and every denied request is **audited**.
 

@@ -11,22 +11,31 @@
 - [x] TLS support (gateway, admin console), authenticated internal REST API
 - [x] Frontend: streaming item client, sandboxed post-process worker, view/window types
 
-## M1 – Minimal viewer on SQLite/OMOP
-- [ ] view engine: renderer, containers (vbox/hbox/tabs), label, plot (traces), table, selections
+## M0.5 – Foundations *(done)*
+- [x] sessions/grants in a persistent state table; typed context keys
+- [x] UTC backend, data source time zones, display time zone in the frontend
+- [x] PostgreSQL adapter and config store; query limits; LTTB downsampling
+- [x] JSON schemas + validation (core config, items, views, datatypes)
+- [x] versioned items and views, view inheritance; seed folder, import/export CLI
+- [x] request ids, uniform errors; lint, type check, CI, integration tests, synthetic dataset
+- [x] view engine (vbox/hbox/tabs/label/table/plot), GenericPlotView[uPlot] and [plotly]
+
+## M1 – Viewer on real datasets
+- [ ] patient list as an item with a department context; department/patient search
 - [ ] window manager adapters: in-app and browser windows (BroadcastChannel)
-- [ ] views from the config store: draft / publish / history, `patient-overview` default view
-- [ ] built-in items: patient list (department context), cases, vitals (OMOP measurement)
-- [ ] sample dataset (e.g. Eunomia / synthetic OMOP in SQLite) + example items loaded on first start
-- [ ] postgres adapter (with TLS)
+- [ ] flowsheet element (time-bucketed grid), value element, timeline element
+- [ ] selections end to end (case list → plots), context-list items with derived grants in the UI
+- [ ] secure processing environment deployment (offline install, no outbound network, container images)
+- [ ] mapping of the hospital's dataset (items for its vitals, labs, medication)
 
 ## M2 – Production basics
 - [ ] Item Studio: catalog, forms, Monaco editors, test runner, live preview
 - [ ] writable items: write executor, clyndata store, audit before/after
 - [ ] users and departments, grant policies (department membership), audit sink + viewer
+- [ ] login screen and security hardening for multi-user deployments (disabled for local dataset viewing)
 - [ ] session-orchestrator: OIDC / LDAP, config-mode idle timeout
 - [ ] mssql and mysql adapters, http executor (REST, Typesense, LLM endpoints)
 - [ ] cache L2 (Redis), pub/sub for faster domain resets
-- [ ] config-store PostgreSQL driver
 - [ ] custom datatypes with JSON schema validation
 
 ## M3 – Scale-out and desktop
@@ -40,7 +49,6 @@
 ## Open decisions
 - Cross-source identity: how patient identifiers map between data sources (e.g. OMOP person ↔ PACS PatientID): items that produce contexts, an MPI, or both?
 - Department patient scope: by care site / unit in the data source, by explicit lists, or both?
-- Item versioning: drafts + published versions like views, or versioned on every save?
 - Stronger sandbox (isolated-vm, container per run) vs. permission model + network-less container
 - Query builder for generic SQL items: Kysely vs. Knex vs. own minimal renderer
 - Inter-module transport beyond HTTP (NATS, Redis streams, gRPC)

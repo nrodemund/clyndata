@@ -40,6 +40,27 @@ export interface Health {
 let token: string | null = null;
 export const setToken = (t: string | null) => (token = t);
 
+/** Error with the backend's error code and request id ({ error: { code, message }, requestId }). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+    readonly requestId?: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function apiError(res: Response, what: string): Promise<ApiError> {
+  try {
+    const body = await res.json();
+    return new ApiError(body?.error?.message ?? `${what}: HTTP ${res.status}`, res.status, body?.error?.code ?? 'error', body?.requestId);
+  } catch {
+    return new ApiError(`${what}: HTTP ${res.status}`, res.status, 'error', res.headers.get('x-request-id') ?? undefined);
+  }
+}
+
 export const authHeaders = (): Record<string, string> => (token ? { authorization: `Bearer ${token}` } : {});
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -51,7 +72,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(`${method} ${path} failed: HTTP ${res.status}`);
+  if (!res.ok) throw await apiError(res, `${method} ${path}`);
   return res.json() as Promise<T>;
 }
 
@@ -67,5 +88,9 @@ export const api = {
   dataSources: () => request<DataSource[]>('GET', '/datasources'),
   patients: (dataSource: string, limit = 50, offset = 0) =>
     request<Page<PatientListItem>>('GET', `/datasources/${enc(dataSource)}/patients?limit=${limit}&offset=${offset}`),
-  resetCache: (domain: 'views' | 'items' | 'data' | 'grants' | 'all') => request('POST', '/cache/reset', { domain }),
+  view: <T = unknown>(id: string, opts: { draft?: boolean; version?: number } = {}) =>
+    request<T>('GET', `/views/${enc(id)}${opts.draft ? '?draft=1' : opts.version ? `?version=${opts.version}` : ''}`),
+  views: () => request<{ id: string; label?: string; extends?: string; latestVersion: number | null; hasDraft: boolean }[]>('GET', '/views'),
+  logout: () => request('DELETE', '/session'),
+  resetCache: (domain: 'views' | 'items' | 'data' | 'all') => request('POST', '/cache/reset', { domain }),
 };

@@ -33,7 +33,7 @@ view (plot "Vitals")                         backend
   "params": { "conceptId": { "type": "integer", "required": true } },
   "read": {
     "kind": "sql",
-    "sql": "SELECT value_as_number AS value, measurement_datetime AS time FROM cdm.measurement WHERE person_id = :patientid AND measurement_concept_id = :conceptId AND measurement_datetime >= :from AND measurement_datetime < :to ORDER BY measurement_datetime ASC",
+    "sql": "SELECT value_as_number AS value, measurement_datetime AS time FROM {{cdm}}.measurement WHERE person_id = :patientid AND measurement_concept_id = :conceptId AND measurement_datetime >= :from AND measurement_datetime < :to ORDER BY measurement_datetime ASC",
     "bind": { "patientid": "$context.patientid", "conceptId": "$params.conceptId",
               "from": "$context.timerange.from", "to": "$context.timerange.to" },
     "result": { "t": "time", "v": "value" }
@@ -62,6 +62,7 @@ view (plot "Vitals")                         backend
 | `produces` | the item's result contexts become derived grants | superadmin |
 | `display` | defaults for views: chart, color, unit, normal range, axis, … | admin |
 | `cache` | `false`, or `{ ttlSeconds, timeQuantumSeconds }` | admin |
+| `limits` | `{ maxRows, maxPoints }`, may only lower the global limits | admin |
 | `audit` | `false` to skip per-read audit (only for non-clinical items) | superadmin |
 | `tests` | test cases: fixtures, params, context, expectations | admin |
 
@@ -86,7 +87,7 @@ a new kind is a new module.
 
 | Kind | Module | Notes |
 | --- | --- | --- |
-| `sql` | data-connector | named parameters (`:patientid`), bound per dialect; read-only `SELECT` |
+| `sql` | data-connector | named parameters (`:patientid`), bound per dialect; schema roles (`{{cdm}}`) replaced by the data source's schema names; read-only `SELECT` |
 | `dicomweb` | pacs *(planned)* | QIDO/WADO; `match` values reference bound names (`":patientid"`) |
 | `script` | script-runner | small Node.js code (`read.code`), sandboxed; gets bound values as `data` |
 | `cli` | script-runner | **trusted only**: `execFile` without a shell, args from bound values |
@@ -164,14 +165,28 @@ store**, a normal data source (e.g. `clyndata`) for annotations, scores and
 documentation. Sources are read-only unless a connection says otherwise.
 Status: `POST /api/items/:id/write` validates only (planned for M2).
 
+## Time, limits and downsampling
+
+- **UTC in the backend.** Bound time values (`$context.timerange.*`, `datetime`
+  parameters) are UTC instants. If a data source stores local time without a
+  zone (`dataSources.<id>.timezone`, e.g. `Europe/Berlin`), they are converted
+  to local time for the query. Time columns of the result are converted back
+  to UTC ISO. For time series that is the `t` column; for tables, list them in
+  `read.timeColumns`. The frontend shows times in the user's display time
+  zone.
+- **Row limit:** `limits.maxRows` (global default 100,000; an item can lower
+  it). If a query returns more rows, the item fails with `413 too_many_rows`
+  instead of loading everything.
+- **Result size:** `limits.maxResultBytes` (default 20 MB) after downsampling.
+- **Downsampling:** time series are reduced for display to `maxPoints`
+  (requested by the plot, about two points per pixel, capped by
+  `limits.maxPoints`) with LTTB, which keeps peaks visible. The full-resolution
+  result is cached, and each response line reports `downsampled: { from, to }`.
+- **Statement timeout:** enforced by PostgreSQL (`statementTimeoutMs`). SQLite
+  runs queries synchronously and cannot time out; use it for local and small
+  datasets.
+
 ## Caching
-
-Results are cached under a key built from the epoch of the `data` domain, the
-item's resolved definition (any change gives new keys), the bound values,
-the parameters and the narrowed context. Access is checked **before** the
-cache lookup, so a shared cache entry is only served to users whose grant
-covers it. See [caching.md](caching.md).
-
 ## Configuring, coding and testing items (Item Studio)
 
 Admins and superadmins work on items in the frontend, in config mode:
@@ -190,12 +205,44 @@ Admins and superadmins work on items in the frontend, in config mode:
 Status: the API (save rules, test runner) exists. The Item Studio UI with Monaco
 is planned (M2).
 
+## Versions
+
+Items are versioned documents, like views: one **draft** and immutable
+**published versions**. Requests use the latest published version. Config-mode
+previews (`preview: true` in a query, admin+) use drafts. Requests and views
+can pin a version (`{ "item": "RR_Art_Syst", "version": 3 }`). Each result
+line reports the version used, and audit entries record it.
+
+## Files ("config as code")
+
+Items, views and datatypes can live as JSON files in `config/seed/`
+(`items/<id>.json`, `views/<id>.json`, `datatypes/<id>.json`). They are
+imported on start (`seed.mode: "missing"` creates missing documents,
+`"overwrite"` publishes new versions of changed files). Import and export work
+from the CLI:
+
+```bash
+node backend/packages/cli/src/bin.js export --out my-config        # latest published versions
+node backend/packages/cli/src/bin.js import --dir my-config --overwrite
+```
+
+Every file is validated against the JSON schema (`$schema` points to it, so
+editors such as VS Code and Monaco complete and check fields).
+
 ## API
 
 | Endpoint | Level | Purpose |
 | --- | --- | --- |
-| `POST /api/items/query` | viewer | batch query, NDJSON stream (`x-clyndata-reload: 1` bypasses caches for admin+) |
-| `GET /api/items/:id` | viewer | resolved item; server code only for superadmins |
-| `PUT /api/items/:id` | admin | save; code fields only for superadmins |
-| `POST /api/items/:id/test` | admin | run the item's tests |
+| `POST /api/items/query` | viewer | batch query `{ grant, context, preview?, requests: [{ key, item, version?, params?, maxPoints? }] }` → NDJSON stream; `x-clyndata-reload: 1` bypasses caches for admin+ |
+| `GET /api/items` | viewer | catalog (id, label, category, extends, latest version, draft flag) |
+| `GET /api/items/:id` | viewer | resolved item (`?version=n`, `?draft=1` for admin+); server code only for superadmins |
+| `GET /api/items/:id/history` | admin | published versions |
+| `PUT /api/items/:id/draft` | admin | save draft (validated; code fields only for superadmins) |
+| `POST /api/items/:id/publish` | admin | publish the draft as a new version |
+| `DELETE /api/items/:id/draft` | admin | discard the draft |
+| `POST /api/items/:id/test` | admin | run the item's fixture tests (`?draft=1` for the draft) |
 | `POST /api/items/:id/write` | contributor | write a value (planned) |
+| `GET /api/schemas/:name` | viewer | JSON schema (`item`, `view`, `datatype`, `coreConfig`) |
+
+Result lines: `{ key, item, ok, version, datatype, data, cached, downsampled?, ms }`
+or `{ key, item, ok: false, status, error: { code, message }, ms }`.

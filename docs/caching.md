@@ -29,6 +29,14 @@ cache.epoch('data');                                   // current epoch of a dom
 await cache.resetDomain('items');                      // reset a domain on all instances
 ```
 
+## State vs. cache
+
+**Sessions and grants are not cache entries.** They live in the config
+store's state table: they are never evicted by cached data, they survive
+restarts, and they are shared between instances. A short in-memory memo (2 s)
+avoids a database round trip per request. The cache only holds data that can
+be recomputed.
+
 ## Cache domains
 
 Every entry belongs to a **domain** (tag `domain:<name>`):
@@ -38,18 +46,18 @@ Every entry belongs to a **domain** (tag `domain:<name>`):
 | `views` | view documents | epoch + view id + version |
 | `items` | resolved items (inheritance applied) | epoch + item id |
 | `data` | item results | epoch + item fingerprint + bound values + params + narrowed context |
-| `grants` | context grants | grant id |
 
 Each domain has an **epoch** (a counter in the config store). A cache key
 includes the epoch of its domain, so raising the epoch makes all old entries
 unreachable, and they simply age out.
 
-- **Saving configuration** bumps the epoch of the same name automatically. For
+- **Saving configuration** bumps the epoch of the same name automatically,
+  and the saving instance re-reads its epochs at once. For
   example, saving an item bumps `items`, and publishing a view bumps `views`.
   Item results also change keys automatically, because the key contains the
   item's resolved definition.
 - **Domain reset:** `POST /api/cache/reset { "domain": "data" | "items" |
-  "views" | "grants" | "all" }` (admin) bumps the epoch and drops the local
+  "views" | "all" }` (admin) bumps the epoch and drops the local
   entries at once.
 - **Other instances** poll the epochs every `cache.epochPollSeconds`
   (default 10 s) and drop the local entries of changed domains. So all

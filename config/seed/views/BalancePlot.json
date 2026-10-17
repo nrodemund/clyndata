@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/view.schema.json",
+  "id": "BalancePlot",
+  "extends": "GenericPlotView[uPlot]",
+  "label": "Balance",
+  "body": {
+    "title": "Urine output per hour",
+    "options": {
+      "height": 240,
+      "axes": {
+        "left": {
+          "label": "ml"
+        }
+      }
+    },
+    "traces": [
+      {
+        "key": "urine",
+        "item": "Urine",
+        "axis": "left"
+      }
+    ]
+  }
+}

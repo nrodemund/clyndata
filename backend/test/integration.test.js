@@ -180,7 +180,7 @@ for (const backend of PG ? ['sqlite', 'postgres'] : ['sqlite']) {
     // --- views: inheritance and validation ---
     const vitals = (await app.call('GET', '/views/VitalsPlot')).body;
     assert.equal(vitals.body.renderer, 'uplot');
-    assert.equal(vitals.body.traces.length, 5);
+    assert.equal(vitals.body.traces.length, 4);
     assert.equal(vitals.body.options.height, 320, 'inherited option');
     assert.equal(vitals.body.options.axes.left.label, 'mmHg · /min', 'overridden option');
     assert.deepEqual(vitals.lineage.map((l) => l.id), ['GenericPlotView[uPlot]', 'VitalsPlot']);
