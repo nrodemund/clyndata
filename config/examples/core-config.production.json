@@ -1,14 +1,47 @@
 {
-  "instance": { "name": "clyndata-icu" },
-  "server": { "host": "0.0.0.0", "port": 8080 },
+  "instance": {
+    "name": "clyndata-icu"
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8443,
+    "tls": {
+      "cert": {
+        "file": "tls/server.crt"
+      },
+      "key": {
+        "file": "tls/server.key"
+      },
+      "ca": {
+        "file": "tls/internal-ca.crt"
+      }
+    }
+  },
   "mode": "standard",
-  "configStore": { "driver": "postgres", "url": { "env": "CLYNDATA_CONFIG_DB_URL" } },
-  "cache": { "l2": { "driver": "redis", "url": "redis://redis.internal:6379" } },
+  "configStore": {
+    "driver": "postgres",
+    "url": {
+      "env": "CLYNDATA_CONFIG_DB_URL"
+    }
+  },
+  "cache": {
+    "l2": {
+      "driver": "redis",
+      "url": "redis://redis.internal:6379"
+    }
+  },
   "auth": {
-    "superuser": { "name": "admin", "password": { "env": "CLYNDATA_SUPERUSER_PASSWORD" } },
+    "superuser": {
+      "name": "admin",
+      "password": {
+        "env": "CLYNDATA_SUPERUSER_PASSWORD"
+      }
+    },
     "autoLogin": false
   },
-  "admin": { "enabled": false },
+  "admin": {
+    "enabled": false
+  },
   "connections": {
     "icu-mssql": {
       "kind": "sql",
@@ -16,9 +49,20 @@
       "host": "dwh.hospital.local",
       "database": "omop",
       "user": "clyndata_ro",
-      "password": { "env": "CLYNDATA_ICU_DB_PASSWORD" },
-      "pool": { "min": 0, "max": 10 },
-      "statementTimeoutMs": 15000
+      "password": {
+        "env": "CLYNDATA_ICU_DB_PASSWORD"
+      },
+      "pool": {
+        "min": 0,
+        "max": 10
+      },
+      "statementTimeoutMs": 15000,
+      "tls": {
+        "required": true,
+        "ca": {
+          "file": "tls/dwh-ca.crt"
+        }
+      }
     },
     "research-pg": {
       "kind": "sql",
@@ -26,13 +70,39 @@
       "host": "research-db.hospital.local",
       "database": "omop",
       "user": "clyndata_ro",
-      "password": { "file": "secrets/research-db.password" }
+      "password": {
+        "file": "secrets/research-db.password"
+      },
+      "tls": {
+        "required": true
+      }
     },
     "pacs-main": {
       "kind": "dicomweb",
       "url": "https://pacs.hospital.local/dicom-web",
-      "auth": { "type": "bearer", "token": { "env": "CLYNDATA_PACS_TOKEN" } },
-      "grants": ["pacs"]
+      "auth": {
+        "type": "bearer",
+        "token": {
+          "env": "CLYNDATA_PACS_TOKEN"
+        }
+      },
+      "grants": [
+        "pacs"
+      ]
+    },
+    "clyndata-store": {
+      "kind": "sql",
+      "dialect": "postgres",
+      "host": "pg.internal",
+      "database": "clyndata_data",
+      "user": "clyndata",
+      "password": {
+        "env": "CLYNDATA_STORE_PASSWORD"
+      },
+      "writable": true,
+      "tls": {
+        "required": true
+      }
     }
   },
   "dataSources": {
@@ -40,15 +110,47 @@
       "label": "ICU (OMOP)",
       "connection": "icu-mssql",
       "profile": "omop-cdm-5.4",
-      "schemas": { "cdm": "cdm", "vocabulary": "vocab" },
+      "schemas": {
+        "cdm": "cdm",
+        "vocabulary": "vocab"
+      },
       "readOnly": true
     },
     "research": {
       "label": "Research (OMOP)",
       "connection": "research-pg",
       "profile": "omop-cdm-5.4",
-      "schemas": { "cdm": "cdm", "vocabulary": "cdm" }
+      "schemas": {
+        "cdm": "cdm",
+        "vocabulary": "cdm"
+      }
     },
-    "pacs": { "label": "Radiology PACS", "connection": "pacs-main", "profile": "dicom-study" }
+    "pacs": {
+      "label": "Radiology PACS",
+      "connection": "pacs-main",
+      "profile": "dicom-study"
+    },
+    "clyndata": {
+      "label": "clyndata store (annotations, documentation)",
+      "connection": "clyndata-store",
+      "profile": "clyndata-store"
+    }
+  },
+  "internal": {
+    "enabled": true,
+    "token": {
+      "env": "CLYNDATA_INTERNAL_TOKEN"
+    }
+  },
+  "audit": {
+    "file": "/var/log/clyndata/audit.jsonl"
+  },
+  "executors": {
+    "trusted": {
+      "enabled": true,
+      "items": [
+        "LabSystemCli"
+      ]
+    }
   }
 }

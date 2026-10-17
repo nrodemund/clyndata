@@ -55,10 +55,11 @@ The runtime registers these services before any module starts:
 
 | Module | Service | Status |
 | --- | --- | --- |
-| gateway | – | HTTP server, router, session + level check, `/rpc`, static frontend |
+| gateway | – | HTTP server, router, session + level check, internal REST API (`/internal/v1`), NDJSON streaming, TLS, static frontend |
 | admin-console | – | own port, token auth, overview page, stats and masked config |
-| session-orchestrator | `session` | superuser login, autoLogin (minimal), config mode / levels |
-| content-delivery | `content` | data source & patient list, data definition endpoint (validation only) |
+| session-orchestrator | `session` | superuser login, autoLogin (minimal), config mode / levels, context grants |
+| script-runner | `scripts` | sandboxed item code; trusted mode / cli only if enabled in the core config |
+| content-delivery | `content` | items: batch query (NDJSON), grants, cache, executors, save rules, tests; views API |
 | cache | `cache` | L1 LRU + single-flight; Redis L2 basic |
 | config-store | `config` | SQLite driver; PostgreSQL stub |
 | data-connector | `data` | connections of kind `sql`: sqlite works; pg / mssql / mysql stubs |
@@ -70,7 +71,7 @@ HTTP endpoint of **every** node, so it is always loaded, even with
 `--modules`. It owns the HTTP server and mounts the `routes` of all locally
 loaded modules under `/api`. For each route it checks the session and the
 required **active access level** (`route.level`). It also answers
-`/rpc/<service>/<method>` calls from remote proxies, records request timings,
+`/internal/v1/services/<service>/<method>` calls from other nodes (off by default; token and/or mTLS), streams NDJSON results, records request timings,
 and serves the built frontend (`frontend/dist`) in minimal mode.
 
 ### admin-console
@@ -79,17 +80,32 @@ the frontend. It provides basic config (masked) and profiling/statistics. See
 [admin-console.md](admin-console.md).
 
 ### session-orchestrator
-Login, sessions and **access levels** (reader → superadmin). It handles
+Login, sessions and **access levels** (viewer → superadmin). Also **typed
+context grants**: request, narrowing check, derived grants and audit (see
+[access-control.md](access-control.md)). It handles
 entering and leaving **config mode**. By default there is a single superuser.
 Departments, further users and OIDC/LDAP come later. Sessions are stored in
 the cache (L2 in multi-instance setups). See [access-levels.md](access-levels.md).
 
 ### content-delivery
-Serves the data that views display. Views read data only through **named data
-definitions** (`POST /api/data/:definition`). This module validates and binds
-the parameters, checks access, caches results, and runs the definition
-through schema-mapping and the module handling the data source's kind. It is
-stateless and the main module to scale out.
+Serves **items** and **views** to the frontend (see [items.md](items.md)).
+`POST /api/items/query` takes a batch of item requests for one granted
+context and streams the results as NDJSON in completion order. For each item
+it resolves the inheritance chain, checks the grant (narrowing only), binds
+parameters, looks up the cache, and dispatches to the module handling the
+item's read kind (`sql` → data-connector, `script`/`cli` → script-runner,
+`dicomweb` → pacs, …). It then applies filters and sandboxed transforms,
+validates the datatype, derives grants for produced contexts, caches and
+audits. It also enforces the item save rules (code only by superadmins) and
+runs item tests. It is stateless and the main module to scale out.
+
+### script-runner
+Runs item code (server transforms, `script` items) in **sandboxed child
+processes**: Node's permission model (no file system, no child processes), a
+fresh `vm` context per call, an empty environment, and time and memory limits.
+**Trusted** (non-sandboxed) code and `cli` items run only for items listed in
+`executors.trusted` in the core config file. Run it without network access in
+production (see [items.md](items.md#code-and-sandboxing)).
 
 ### cache
 Tiered cache service with `get`, `set`, `del`, `wrap(key, ttl, fn)` and
@@ -119,7 +135,7 @@ Profiles are configuration (JSON) and can be overridden per data source.
 ### Further kinds of data (e.g. PACS)
 A new kind of system becomes a new module that registers for a connection
 `kind` (for example `pacs` for `dicomweb`). It gets its connections from
-`core`, and executes data definitions whose `query` format fits that kind
+`core`, and executes items whose `read` format fits that kind
 (for example QIDO searches). Frontend element types such as an `image`/DICOM
 viewer are added the same way, as plugins. Nothing in the core needs to
 change.
@@ -127,7 +143,7 @@ change.
 ### Python modules (optional)
 These are for workloads that suit Python: analytics, scores (SOFA, APACHE),
 NLP on notes, ML. They implement the contract as a small HTTP service
-(`/health`, `/rpc/<service>/<method>`) and are registered as remote modules.
+(`/health`, `/internal/v1/services/<service>/<method>`) and are registered as remote modules.
 See `backend/python/README.md`.
 
 ## Adding a module

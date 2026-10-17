@@ -1,7 +1,6 @@
 // @ts-check
-import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { resolveSecret } from '@clyndata/core';
+import { resolveSecret, createServer } from '@clyndata/core';
 import { PAGE } from './page.js';
 
 const LOCAL_HOSTS = ['127.0.0.1', '::1', 'localhost'];
@@ -37,12 +36,13 @@ export default function createAdminConsole() {
 
     async start() {
       if (!cfg.enabled) return ctx.logger.info('admin console disabled');
-      server = createServer((req, res) => handle(req, res).catch((err) => {
+      const created = createServer((req, res) => handle(req, res).catch((err) => {
         ctx.logger.error('admin request failed', { url: req.url, error: String(err) });
         if (!res.headersSent) send(res, 500, { error: 'internal_error' });
-      }));
+      }), cfg.tls, ctx.runtime.configDir);
+      server = created.server;
       await new Promise((ok) => server?.listen(cfg.port, cfg.host, () => ok(undefined)));
-      ctx.logger.info(`admin console on http://${cfg.host}:${cfg.port}`, { auth: token ? 'token' : 'none (localhost)' });
+      ctx.logger.info(`admin console on ${created.protocol}://${cfg.host}:${cfg.port}`, { auth: token ? 'token' : 'none (localhost)' });
     },
 
     async stop() {

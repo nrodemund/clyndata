@@ -3,10 +3,14 @@
 **clyndata** is a data-backend-agnostic, PDMS-like clinical data viewer
 (PDMS = Patient Data Management System).
 
-It connects to an existing clinical dataset, such as an **OMOP CDM** database on
-**MS SQL Server, PostgreSQL, MySQL or SQLite**, and shows it the way clinicians
-know from a PDMS: patient lists, timelines, flowsheets of vitals, labs,
-medication and documentation.
+It connects to existing clinical systems, such as **OMOP CDM** databases on
+**MS SQL Server, PostgreSQL, MySQL or SQLite**, PACS, and other services, and
+shows their data the way clinicians know from a PDMS: patient lists,
+timelines, flowsheets of vitals, labs, medication, imaging and documentation.
+Everything shown is an **item**: a typed JSON value whose backend definition
+says how to get it (SQL, DICOM query, script, CLI, REST, …). Views request
+items for a granted, typed context. It runs in the browser, and later as a
+desktop app.
 
 Its main strengths:
 
@@ -34,19 +38,21 @@ clyndata/
 ├── frontend/                 HTML5 single-page app (Vue 3 + Vite + TypeScript)
 ├── backend/
 │   ├── packages/
-│   │   ├── core/             module contract, runtime, config bootstrap, logger, service registry
+│   │   ├── core/             module contract, runtime, config, service registry, core service, access levels, TLS
+│   │   ├── items/            item model: datatypes, inheritance, save rules, binding, shaping
 │   │   └── cli/              `clyndata start` launcher (all-in-one or selected modules)
 │   ├── modules/
 │   │   ├── gateway/          HTTP entry point / REST API, serves the frontend build
 │   │   ├── admin-console/    optional backend console (config, profiling, stats), own port
-│   │   ├── session-orchestrator/  user sessions, auth, routing of requests to workers
-│   │   ├── content-delivery/ assembles view payloads (patient timeline, flowsheets…)
+│   │   ├── session-orchestrator/  sessions, access levels, config mode, typed context grants
+│   │   ├── content-delivery/ items (batch query, grants, cache, executors) and views API
+│   │   ├── script-runner/    sandboxed item code; trusted / cli only if enabled
 │   │   ├── cache/            tiered cache: L1 in-process LRU, L2 Redis (optional)
 │   │   ├── config-store/     persistent configuration (SQLite default, PostgreSQL)
 │   │   ├── data-connector/   connections of kind sql: mssql, postgres, mysql, sqlite
 │   │   └── schema-mapping/   data-model profiles (OMOP CDM …) → clyndata view model
 │   └── python/               optional Python modules (analytics, NLP, heavy compute)
-├── config/                   bootstrap config, profiles, local SQLite config store
+├── config/                   core config file, profiles, examples (items, views), local config store
 └── docs/                     architecture, configuration, modules, deployment, ADRs
 ```
 
@@ -88,7 +94,10 @@ npm run start:module -- data-connector,cache
 | [docs/admin-console.md](docs/admin-console.md) | Optional backend admin console: basic config, profiling, statistics |
 | [docs/modules.md](docs/modules.md) | Module contract and description of each module |
 | [docs/configuration.md](docs/configuration.md) | `config/` folder, core config file, secrets, config store, env overrides |
-| [docs/data-sources.md](docs/data-sources.md) | Connections, named data sources, data definitions, adapters, profiles |
+| [docs/items.md](docs/items.md) | **Items**: the core data model: datatypes, read kinds, inheritance, sandboxed code, Item Studio |
+| [docs/access-control.md](docs/access-control.md) | Typed context grants (narrow, never expand), derived grants, audit |
+| [docs/security.md](docs/security.md) | TLS everywhere, internal REST API, secrets, code execution, production checklist |
+| [docs/data-sources.md](docs/data-sources.md) | Connections, named data sources, writable connections, adapters, profiles |
 | [docs/caching.md](docs/caching.md) | Cache tiers, keys, invalidation |
 | [docs/deployment.md](docs/deployment.md) | From single process to multi-server deployments |
 | [docs/frontend.md](docs/frontend.md) | Frontend structure and conventions |

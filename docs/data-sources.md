@@ -1,4 +1,4 @@
-# Connections, data sources and data definitions
+# Connections and data sources
 
 clyndata separates four layers. The lower ones are more technical and more
 privileged:
@@ -7,11 +7,12 @@ privileged:
 | --- | --- | --- | --- | --- |
 | **Connection** | technical access to a system: kind, endpoint, credentials | `icu-mssql` (MSSQL server, user, password) | superadmin | core config file (or encrypted in config store, planned) |
 | **Data source** | named logical source on a connection, with a profile | `icu` = OMOP CDM 5.4 on `icu-mssql`, schema `cdm` | superadmin | core config file or config store |
-| **Data definition** | named, parameterized query on a data source | `vitals.bp` = systolic/diastolic BP of `patientid` in `timerange` | admin, superadmin | config store |
-| **View** | uses data definitions and binds context to their parameters | plot of `vitals.bp` for `context.patientid` | editor | config store |
+| **Item** | anything that holds a value, with the backend definition of how to get (and save) it | `RR_Art_Syst` = systolic BP of `patientid` in `timerange` | code: superadmin, children without code: admin | config store |
+| **View** | requests items with its context | plot of `RR_Art_Syst` for `context.patientid` | editor | config store |
 
-Editors never see SQL or credentials. They pick data definitions and bind
-context fields to them (see [views.md](views.md)).
+Editors never see SQL or credentials. They pick items, and the context of the
+view decides which data the items return (see [items.md](items.md) and
+[views.md](views.md)).
 
 ## Connections
 
@@ -24,7 +25,7 @@ is handled by a module, so new kinds can be added without touching the core.
 | `dicomweb` | `pacs` (planned) | PACS via QIDO-RS / WADO-RS | planned |
 | `dimse` | `pacs` (planned) | classic DICOM C-FIND / C-MOVE | idea |
 | `fhir` | `fhir` (planned) | FHIR R4 REST server | idea |
-| `http` | custom modules | lab systems, document archives | idea |
+| `http` | http-connector (planned) | REST services, search engines (Typesense), LLM endpoints, lab systems | idea |
 
 ```json
 "connections": {
@@ -61,53 +62,39 @@ or `{ "file": "path" }`. Secret-store backends such as Vault are planned. See
 }
 ```
 
-- A data source is what departments are granted and what data definitions
-  refer to.
+- A data source is what departments are granted. Items read from the data
+  source of their context, or from a fixed one.
+- Contexts always carry their `dataSource`. A `patientid` only means something
+  within its data source.
 - A data source **defined in the core config file** is shown in the frontend
   as *managed by file* (read-only). A superadmin can add more data sources in
   the frontend, and these are stored in the config store.
 - Several data sources may share one connection, for example two OMOP schemas
   on one server.
 
-## Data definitions
+## Writable connections and clyndata's own store
 
-A data definition is a named, typed, parameterized query on one data source.
-It is the only way views read data.
+Connections are **read-only** unless marked `"writable": true`. Writable items
+(see [items.md](items.md#writable-items)) write either to such a source
+connection or to **clyndata's own data store**. That store is an ordinary data
+source on a writable connection (e.g. `clyndata`, SQLite in minimal setups,
+PostgreSQL otherwise) for annotations, scores and documentation, and items read
+it like any other source.
+
+## Transport security
+
+Every connection should be encrypted:
 
 ```json
-{
-  "id": "vitals.bp",
-  "label": "Blood pressure (systolic / diastolic)",
-  "dataSource": "icu",
-  "params": {
-    "patientid": { "type": "id", "required": true },
-    "timerange": { "type": "timerange", "default": { "from": "-24h", "to": "now" } }
-  },
-  "query": {
-    "entity": "measurement",
-    "where": { "concept": [3004249, 3012888] },
-    "patient": "$patientid",
-    "time": "$timerange"
-  },
-  "result": {
-    "series": "concept",
-    "fields": { "t": "time", "value": "value", "unit": "unit" }
-  }
-}
+"icu-mssql": { "kind": "sql", "dialect": "mssql", …, "tls": { "required": true, "ca": { "file": "tls/dwh-ca.crt" } } }
 ```
 
-- `query` is **profile-based**, not SQL. Schema-mapping translates
-  entity/field names into the dialect of the connection's kind. The `query`
-  format depends on the kind: for `dicomweb` it describes a QIDO search, for
-  example.
-- Parameters are always bound. They are never concatenated into a query.
-- Content-delivery runs definitions through `POST /api/data/:definitionId`
-  with `{ params }`. It checks the session's departments and data-source
-  grants, caches the result, and returns rows or series.
-- Raw SQL definitions are **not** supported (decision, see
-  [ADR-0006](adr/0006-named-data-definitions.md)).
+See [security.md](security.md).
 
 ## SQL dialect adapters (kind `sql`)
+
+Items of kind `sql` use named parameters (`:patientid`). The adapter binds
+them positionally in its dialect's style (`?`, `$1`, `@p1`).
 
 | Dialect | Driver (optional peer dependency) | Notes |
 | --- | --- | --- |
@@ -119,8 +106,9 @@ It is the only way views read data.
 Every adapter must:
 
 - use parameterized queries only,
-- be read-only (read-only DB user, read-only transactions, and reject
-  anything that is not a `SELECT`),
+- keep reads read-only (read-only DB user or transactions; `read` statements
+  must be `SELECT`). Writes happen only through item `write` definitions on
+  connections marked `writable`,
 - apply statement timeouts and row limits,
 - pool connections per connection and instance.
 

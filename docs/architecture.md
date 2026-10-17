@@ -30,8 +30,9 @@ credentials of a connection from the core. See [core.md](core.md).
 
 ```
  frontend (Vue) ──/api──▶ gateway ──▶ session-orchestrator (levels, config mode)
-                                  └─▶ content-delivery ──▶ data definitions
+                                  └─▶ content-delivery ──▶ items (grant check, cache)
                                                           ├─▶ data-connector (kind sql) ──▶ OMOP DBs
+                                                          ├─▶ script-runner (script / cli, sandbox)
                                                           └─▶ pacs (kind dicomweb, planned) ──▶ PACS
  admin console (own port) ──▶ core: registry, metrics, masked config
 
@@ -48,7 +49,7 @@ credentials of a connection from the core. See [core.md](core.md).
                         │               │
        ┌────────────────▼──┐   ┌────────▼─────────────┐
        │ session-          │   │ content-delivery     │  builds view payloads
-       │ orchestrator      │   │ (N instances)        │  (data definitions)  
+       │ orchestrator      │   │ (N instances)        │  (items)             
        └────────┬──────────┘   └───┬───────────┬──────┘
                 │                  │           │
                 │          ┌───────▼──┐   ┌────▼──────────┐
@@ -96,24 +97,28 @@ The runtime chooses the transport:
 
 So you can split a deployment by changing configuration only.
 
-## Request flow (example: a blood pressure plot in a patient view)
+## Request flow (example: GenericPlotView with five traces)
 
-1. The frontend renders the `patient-overview` view. The embedded `bp-plot`
-   view binds `vitals.bp` to its context and calls
-   `POST /api/data/vitals.bp { params: { patientid, timerange } }`.
-2. **gateway** validates the session with **session-orchestrator** (a cache
-   hit, usually) and checks the route's required access level.
-3. **content-delivery** loads the data definition, validates and binds the
-   parameters, checks the user's departments and data-source grants, and
-   builds a cache key from the config version, data source, definition, scope
-   and parameters.
-4. On a cache miss, **schema-mapping** translates the definition's
-   profile-based query (OMOP `measurement`, concepts X/Y) for the data
-   source.
-5. The module handling the data source's kind runs it. For SQL that is
-   **data-connector**, using credentials it got from the core, with pooling,
-   timeouts and read-only access.
-6. The result is cached and returned as series or rows.
+1. The frontend opens a patient view. It requests a **grant** for the typed
+   context `{ type: patient, dataSource: icu, patientid: 7 }`. The grant is
+   audited and cached.
+2. The plot element requests its items in **one batch**:
+   `POST /api/items/query { grant, context: { patientid, timerange: -24h..now },
+   requests: [RR_Art_Syst, RR_Art_Dia, BodyTemperature, HeartRate, Urine] }`.
+3. **gateway** validates the session (a cache hit) and the route's access
+   level, then hands over to **content-delivery**.
+4. For each item, in parallel: resolve the item (cache domain `items`), then
+   **check the grant** and narrow the context, which must not expand. Then bind
+   the parameters and look up the result cache. Urine is in the cache, so it
+   is streamed back immediately.
+5. RR_Art_Syst is not cached. **data-connector** runs its SQL with
+   credentials from the core, with TLS, pooling, timeouts and read-only
+   access. The rows are shaped into an irregular time series and filtered.
+   Server transforms (e.g. °F→°C for BodyTemperature) run in the
+   **script-runner** sandbox. The result is validated, cached and streamed.
+6. The frontend renders each trace as soon as its line arrives. Client
+   post-processing (e.g. hourly sums for Urine) runs in a sandboxed Web
+   Worker.
 
 ## State and scalability rules
 

@@ -32,7 +32,7 @@ process or **connect to it**.
 | **Connections & credentials** | holds the named connections and their secrets, and resolves secret references (`{"env": …}`, later secret stores) |
 | **Data sources** | the named, logical data sources that views use, built on connections, see [data-sources.md](data-sources.md) |
 | **Module registry** | knows every module instance (local and remote): name, version, endpoint, health, load |
-| **Config store** | runtime configuration edited in the frontend: views, data definitions, users, departments |
+| **Config store** | runtime configuration edited in the frontend: views, items, users, departments |
 | **Admin console** | optional web console for basic config, profiling and statistics, see [admin-console.md](admin-console.md) |
 
 ## How modules get configuration and secrets
@@ -67,7 +67,7 @@ Rules:
 ```
 POST {core.url}/core/modules/register
 Authorization: Bearer <module join token>
-{ "name": "pacs", "version": "0.1.0", "endpoint": "http://pacs-1.internal:8095",
+{ "name": "pacs", "version": "0.1.0", "endpoint": "https://pacs-1.internal:8095",
   "provides": ["pacs"], "kinds": ["dicomweb"] }
 
 → { "instanceId": "...", "config": { … modules.pacs … }, "configVersion": 12,

@@ -11,6 +11,8 @@ export async function connect(conn) {
   } catch {
     throw new Error('Connection "' + conn.id + '" uses dialect "postgres", which requires: npm install pg');
   }
+  // Placeholder style for toPositional(): (i) => $${i}
+  // TLS: honor conn.tls ({ required, ca, rejectUnauthorized }); default to encrypted connections.
   // TODO: pool from conn (host, database, user, password, pool), read-only session, statement timeout (conn.statementTimeoutMs),
   // parameter binding, dialect-specific paginate() and quoteIdent().
   throw new Error('postgres adapter not implemented yet');

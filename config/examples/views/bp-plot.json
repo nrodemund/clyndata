@@ -2,16 +2,41 @@
   "id": "bp-plot",
   "label": "Blood pressure",
   "context": {
-    "patientid": { "type": "id", "required": true },
-    "timerange": { "type": "timerange", "default": { "from": "-24h", "to": "now" } }
+    "patientid": {
+      "type": "id",
+      "required": true
+    },
+    "timerange": {
+      "type": "timerange",
+      "default": {
+        "from": "-24h",
+        "to": "now"
+      }
+    }
   },
   "body": {
     "type": "plot",
     "title": "Blood pressure",
-    "data": {
-      "def": "vitals.bp",
-      "params": { "patientid": "$context.patientid", "timerange": "$context.timerange" }
-    },
-    "options": { "unit": "mmHg", "band": { "low": 90, "high": 140 } }
-  }
+    "load": "onLoad",
+    "traces": [
+      {
+        "key": "sys",
+        "item": "RR_Art_Syst"
+      },
+      {
+        "key": "dia",
+        "item": "RR_Art_Dia",
+        "style": {
+          "connectTo": "sys"
+        }
+      }
+    ],
+    "options": {
+      "band": {
+        "low": 90,
+        "high": 140
+      }
+    }
+  },
+  "contextType": "patient"
 }

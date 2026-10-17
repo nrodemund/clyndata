@@ -12,20 +12,26 @@ levels below it can do.
 
 | Level | Can | Typical person |
 | --- | --- | --- |
-| **reader** | view data through the views available to them | consultant, auditor |
-| **user** | reader + personal settings: favorites, window layout, personal default views | clinician |
-| **editor** | user + create, edit, preview and publish **views** | power user, clinical IT |
-| **admin** | editor + "semi-dangerous" things: **departments**, users up to editor, data definitions, assigning views and data sources to departments | clinical IT lead |
-| **superadmin** | everything: connections, data sources, modules, admins, global settings | system administrator |
+| **viewer** | **read-only** access to data through the views available to them. May save personal settings (favorites, window layout), but never anything in source data | consultant, auditor |
+| **contributor** | viewer + **write access**: write values through writable items (documentation, annotations, scores) | clinician |
+| **editor** | contributor + create, edit, preview and publish **views** | power user, clinical IT |
+| **admin** | editor + "semi-dangerous" things: **departments**, users up to editor, **items without code** (children of code items: parameters, display, filters), assigning views and data sources to departments, cache resets | clinical IT lead |
+| **superadmin** | everything: connections, data sources, modules, admins, **item code** (SQL, scripts, transforms), global settings | system administrator |
 
-**Roles** (fine-grained permission sets, for example "may see psychiatry
-notes") are a later feature. They will refine what a level allows, but they
-will never grant more than the level allows.
+Viewer and contributor are both ordinary users. The only difference is
+read-only versus write access to data. Personal settings are not data and
+can be saved by both.
+
+Levels decide *what kind of action* is allowed. *Which data* (which
+patient, study, department) is decided by **context grants**, see
+[access-control.md](access-control.md). **Roles** (fine-grained permission
+sets, for example "may see psychiatry notes") are a later feature. They refine
+both, but never grant more than the level allows.
 
 ## Config mode
 
-- Every user has a **maximum level**. Normal work runs at a low level: `user`,
-  or `reader` if that is the user's maximum.
+- Every user has a **maximum level**. Normal work runs at a low level:
+  `contributor`, or `viewer` if that is the user's maximum.
 - Higher levels are only active in **config mode**, which the user has to
   **enter actively** with a toggle in the frontend. The user can pick any
   level up to their maximum. No re-authentication is required (decision).

@@ -1,0 +1,13 @@
+{
+  "name": "@clyndata/items",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "clyndata item model: datatypes, inheritance, authoring rules, parameter binding, result shaping.",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}

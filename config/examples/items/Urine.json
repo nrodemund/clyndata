@@ -1,0 +1,14 @@
+{
+  "id": "Urine",
+  "extends": "GenericVitalSignal",
+  "label": "Urine output",
+  "category": "balance",
+  "params": { "conceptId": { "value": 3014315 } },
+  "display": { "chart": "bar", "color": "#eab308", "unit": "ml", "bucketSeconds": 3600 },
+  "postprocess": [
+    {
+      "lang": "js",
+      "code": "// Client side: sum values per hour for the bar chart.\nconst sums = new Map();\nfor (const [t, v] of data) {\n  const h = Math.floor(Date.parse(t) / 3600000) * 3600000;\n  sums.set(h, (sums.get(h) ?? 0) + (v ?? 0));\n}\nreturn [...sums].map(([h, v]) => [new Date(h).toISOString(), v]);"
+    }
+  ]
+}

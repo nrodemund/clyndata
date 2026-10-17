@@ -3,62 +3,47 @@
 Everything the frontend shows is a **view**. A view is a versioned JSON
 document. Its body is a tree of **elements**: containers (vbox, tabs, …),
 leaf elements (label, plot, table, …) and **references to other views**.
-Every view runs with a **context**, a set of values such as `patientid`,
-`caseid` or `timerange` that its elements use for data access.
+Every view runs with a **context**, for example `{ dataSource, patientid,
+timerange }`. Its elements use the context to load **items** (see
+[items.md](items.md)).
 
 ## Example: patient view
 
-The patient view contains a vertical box with a navigation view and a tab view.
-One of the tabs holds a vertical box with a plot of the blood pressure of
-`context.patientid`.
-
 ```
-view patient-overview            context: { patientid, caseid?, timerange }
+view patient-overview            contextType: patient   context: { dataSource, patientid, caseid?, timerange }
 └─ vbox
    ├─ view patient-nav            (reference, inherits context)
-   └─ tabs
-      ├─ tab "Vitals"
-      │  └─ vbox
-      │     ├─ view bp-plot       (reference, inherits patientid, overrides timerange)
-      │     └─ plot (inline)      heart rate
-      └─ tab "Lab"
-         └─ view lab-flowsheet
+   └─ hbox
+      ├─ table "Cases"            item CasesOfPatient, publishes caseid
+      └─ tabs
+         ├─ tab "Vitals"
+         │  └─ vbox
+         │     ├─ view bp-plot    (reference, inherits patientid, overrides timerange)
+         │     └─ plot            item HeartRate
+         └─ tab "Imaging"
+            ├─ table              item ImagingStudies (produces pacs-study contexts)
+            └─ dicom-viewer       contextType pacs-study, shows the selected study
 ```
 
 ```json
 {
-  "id": "patient-overview",
-  "label": "Patient overview",
+  "id": "plot-vitals",
+  "label": "Vitals plot (GenericPlotView)",
+  "contextType": "patient",
   "context": {
     "patientid": { "type": "id", "required": true },
-    "caseid":    { "type": "id" },
     "timerange": { "type": "timerange", "default": { "from": "-24h", "to": "now" } }
   },
+  "reloadSeconds": 60,
   "body": {
-    "type": "vbox",
-    "children": [
-      { "type": "view", "ref": "patient-nav" },
-      {
-        "type": "tabs",
-        "children": [
-          {
-            "type": "tab", "label": "Vitals",
-            "children": [{
-              "type": "vbox",
-              "children": [
-                { "type": "view", "ref": "bp-plot",
-                  "context": { "timerange": { "from": "-72h", "to": "now" } } },
-                { "type": "plot", "title": "Heart rate",
-                  "data": { "def": "vitals.hr",
-                            "params": { "patientid": "$context.patientid",
-                                        "timerange": "$context.timerange" } } }
-              ]
-            }]
-          },
-          { "type": "tab", "label": "Lab",
-            "children": [{ "type": "view", "ref": "lab-flowsheet" }] }
-        ]
-      }
+    "type": "plot",
+    "load": "onLoad",
+    "traces": [
+      { "key": "sys",   "item": "RR_Art_Syst" },
+      { "key": "dia",   "item": "RR_Art_Dia", "style": { "connectTo": "sys" } },
+      { "key": "temp",  "item": "BodyTemperature", "axis": "right" },
+      { "key": "hr",    "item": "HeartRate", "style": { "color": "#16a34a" } },
+      { "key": "urine", "item": "Urine", "axis": "right2" }
     ]
   }
 }
@@ -70,72 +55,94 @@ Complete examples are in [`config/examples/views/`](../config/examples/views/).
 
 Each element is a JSON object with a `type`. Element types are a **plugin
 registry** in the frontend: each type has a Vue component and a config schema.
-New types (for example a DICOM viewer) are added as modules without changing
-the view engine.
+New types (for example a DICOM viewer) are added without changing the view
+engine.
 
 | Group | Types (initial set) |
 | --- | --- |
 | Containers | `vbox`, `hbox`, `flex`, `grid`, `tabs` / `tab`, `split`, `panel` |
-| Content | `label`, `value`, `plot`, `table`, `flowsheet`, `timeline`, `image` |
+| Content | `label`, `value`, `plot`, `table`, `flowsheet`, `timeline`, `dicom-viewer` |
 | Navigation | `nav` (icon/link bar), `button` (actions such as opening a window) |
 | Composition | `view` (embeds another view by reference) |
 
-Common element properties: `id` (optional, needed for selections), `type`,
-`label`, `style`/`layout` hints, `context` (overrides), `data` (data
-binding), `children` (containers only), `visibleIf` (optional condition on
-the context).
+Common element properties:
+
+| Property | Meaning |
+| --- | --- |
+| `id` | optional, needed for selections |
+| `type` | the element type |
+| `label` | display label |
+| `layout` / `style` | presentation hints |
+| `context` | overrides for this element and its subtree |
+| `traces` | the items the element loads |
+| `load` | `onLoad` (default) or `onAction` |
+| `publish` | selections the element publishes into the context |
+| `contextType` | switches the element to another granted context type |
+| `children` | child elements (containers only) |
+| `visibleIf` | optional condition on the context |
 
 ## Context
 
-The context is a flat object of named values:
+A context is a flat object of named values. **A context always includes its
+data source**, because identifiers only mean something within a source.
 
 | Key | Meaning |
 | --- | --- |
-| `patientid`, `caseid` | clinical identifiers, as used by the data source |
-| `userid`, `departmentid` | the current user and department (set by the system, read-only) |
+| `dataSource` | the data source the identifiers belong to (e.g. `icu`, `pacs`) |
+| `patientid`, `caseid` | clinical identifiers in that data source |
+| `studyuid`, `seriesuid` | DICOM identifiers (PACS contexts) |
+| `departmentid` | a department (e.g. for patient lists) |
+| `userid` | the current user (set by the system, read-only) |
 | `timerange` | `{ from, to }`, absolute ISO times or relative (`-24h`, `now`) |
-| *custom* | any further key, e.g. `studyuid` for a PACS view |
+| *custom* | any further key |
+
+### Typed parent contexts and grants
+
+A view declares a **context type** (`contextType: "patient"`). When it is
+opened, the frontend requests a **grant** for that typed context, for example
+`{ type: "patient", keys: { dataSource: "icu", patientid: "7" } }`. Every item
+request then carries the grant. Within a grant, the UI can **narrow** the
+context, for example with a time range, but it can never **expand** it, such
+as by switching to another patient. Contexts produced by items (for example the
+PACS studies of the patient) become **derived grants**. See
+[access-control.md](access-control.md).
 
 ### Resolution rules
 
-1. **Declaration.** A view declares the context keys it uses (`context` in the
-   view document) with type, `required` and `default`. If a required key is
-   missing when the view is opened, the frontend asks for it, for example with
-   a patient picker.
+1. **Declaration.** A view declares the context keys it uses (with type,
+   `required`, `default`). If a required key is missing when the view is
+   opened, the frontend asks for it, for example with a patient picker.
 2. **Inheritance.** An element or child view inherits the context of its
    parent.
-3. **Override.** Any element or view reference can override keys for itself
-   and its subtree: `"context": { "timerange": { "from": "-72h", "to": "now" } }`.
-   Values can be literals or references (`"$context.caseid"`).
+3. **Override and narrowing.** Any element or view reference can override
+   keys for its subtree: `"context": { "timerange": { "from": "-72h", "to": "now" } }`.
+   Values can be literals or references (`"$context.caseid"`). The backend
+   only accepts overrides that narrow the grant.
 4. **Selections.** An element can **publish** a selection into the context of
-   its enclosing view, for example a case list that publishes the selected
-   case:
+   its enclosing view. For example, a case list publishes `caseid`
+   (`"publish": { "caseid": "row.case_id" }`), and every element in the view
+   that reads it updates (master-detail). Items that produce contexts let the
+   selection adopt the produced context including its derived grant
+   (`"publish": { "context": "row" }`), which is how a DICOM viewer receives a
+   `pacs-study` context. Selections stop at the enclosing view instance.
+5. **System keys** (`userid`) cannot be overridden.
 
-   ```json
-   { "type": "table", "id": "cases",
-     "data": { "def": "cases.byPatient", "params": { "patientid": "$context.patientid" } },
-     "publish": { "caseid": "row.case_id" } }
-   ```
+### Loading data
 
-   Every element in that view that reads `$context.caseid` updates
-   automatically (master-detail). Selections never travel upward beyond the
-   enclosing view instance, so embedded views stay encapsulated. A view
-   reference can map a child's published key explicitly with
-   `"export": ["caseid"]`.
-5. **System keys** (`userid`, `departmentid`) cannot be overridden.
+Elements never contain queries. They list **items** (`traces`) and the
+frontend loads them **asynchronously**, on view load or on an action, in one
+batch per granted context:
 
-### Data binding
-
-Elements never contain queries. They reference a **data definition** and bind
-parameters to the context:
-
-```json
-"data": { "def": "vitals.bp",
-          "params": { "patientid": "$context.patientid", "timerange": "$context.timerange" } }
+```
+POST /api/items/query
+{ "grant": "<grant id>", "context": { "patientid": "7", "timerange": { "from": "-24h", "to": "now" } },
+  "requests": [ { "key": "sys", "item": "RR_Art_Syst" }, { "key": "urine", "item": "Urine" } ] }
 ```
 
-The backend validates the parameters against the definition and checks the
-user's access. See [data-sources.md](data-sources.md#data-definitions).
+The results stream back as NDJSON in completion order (cached ones first), and
+each trace renders as soon as its result arrives. Item display defaults
+(color, unit, chart type) come from the item. The view's `style` overrides
+them.
 
 ## Embedding vs. windows
 
@@ -147,28 +154,38 @@ A view can be shown in two ways:
 
   ```json
   { "type": "button", "label": "BP details",
-    "action": { "open": "bp-plot", "as": "window",
+    "action": { "open": "bp-plot", "as": "window", "host": "browser",
                 "context": { "timerange": { "from": "-7d", "to": "now" } },
                 "linked": true } }
   ```
 
-  The window gets a **copy** of the current context plus overrides.
-  `"linked": true` makes it keep following later changes of the opener's
-  context, for example a newly selected case. Windows are in-app windows
-  (floating or docked) managed by the frontend's window manager.
+  The window gets a **copy** of the current context and grant, plus overrides.
+  `"linked": true` keeps it following later changes of the opener's context.
 
-## Versioning
+Window hosts (all supported, chosen by `host` or automatically):
+
+| Host | Where | Context sync for linked windows |
+| --- | --- | --- |
+| `inapp` | floating / docked panel inside the SPA | in memory |
+| `browser` | real browser window (multi-monitor) | `BroadcastChannel` |
+| `desktop` | native window of the desktop app (Electron) | IPC |
+
+Inside the desktop app, windows always open as native windows. The frontend
+code is the same in all hosts (`frontend/src/windows/manager.ts`).
+
+## Versioning and live configuration
 
 - Each view has one **draft** (editable by editors) and a series of immutable
   **published versions** (`1, 2, 3, …`).
-- A reference without a version (`"ref": "bp-plot"`) resolves to the **latest
-  published** version. You can pin a version optionally:
-  `{ "ref": "bp-plot", "version": 3 }`.
-- Drafts are only visible to editors in config mode (preview).
-- History is kept, so for audits you can reconstruct which version of a view
-  was active at a given time.
-- Views can be exported and imported as JSON files, for example to keep them
-  in git or move them between installations.
+- A reference without a version resolves to the **latest published** version.
+  You can pin a version: `{ "ref": "bp-plot", "version": 3 }`.
+- Drafts are only visible to editors in config mode (preview, `?draft=1`).
+- History is kept for audits, and views can be exported and imported as JSON
+  files.
+- **Live configuration without push:** changes take effect when the frontend
+  reloads, or when a view polls for its configuration (`reloadSeconds`).
+  Backend caches follow within seconds (see [caching.md](caching.md)).
 
-Storage: config store, namespace `views` (`id` → `{ draft, published:
-[{version, body, publishedAt, publishedBy}] }`).
+API: `GET /api/views/:id` (latest published, `?version=n`, `?draft=1`),
+`PUT /api/views/:id/draft` (editor), `POST /api/views/:id/publish` (editor).
+Storage: config store, namespace `views`.

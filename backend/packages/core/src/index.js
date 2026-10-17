@@ -6,6 +6,8 @@ export { Runtime } from './runtime.js';
 export { ACCESS_LEVELS, isAccessLevel, levelAtLeast, normalLevel } from './access.js';
 export { resolveSecret, resolveSecrets, maskSecrets } from './secrets.js';
 export { Metrics } from './metrics.js';
+export { resolveTime } from './time.js';
+export { createServer } from './server.js';
 
 /**
  * @typedef {object} ModuleContext

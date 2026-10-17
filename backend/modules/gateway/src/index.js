@@ -1,8 +1,8 @@
 // @ts-check
-import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, join, normalize } from 'node:path';
-import { levelAtLeast } from '@clyndata/core';
+import { levelAtLeast, createServer, resolveSecret } from '@clyndata/core';
 import { createRouter } from './router.js';
 
 const MIME = {
@@ -20,7 +20,8 @@ const MIME = {
  * gateway: the HTTP endpoint of every node.
  * - /api/*            routes of all locally loaded modules
  * - /api/health       aggregated health of this instance
- * - /rpc/:svc/:method service calls from remote proxies (see core/registry.js)
+ * - /internal/v1/services/:svc/:method  service calls from other nodes (REST/JSON). Disabled
+ *                     unless `internal.enabled`; requires the internal token and/or mTLS.
  * - everything else   frontend build (optional)
  * @type {import('@clyndata/core').ModuleFactory}
  */
@@ -32,6 +33,8 @@ export default function createGateway() {
   const router = createRouter();
   /** @type {string | null} */
   let frontendDir = null;
+  /** @type {{ enabled: boolean, token: string | null }} */
+  let internal = { enabled: false, token: null };
 
   return {
     name: 'gateway',
@@ -40,6 +43,11 @@ export default function createGateway() {
       ctx = c;
       const dist = resolve(ctx.runtime.configDir, ctx.config.frontendDist ?? '../frontend/dist');
       if (ctx.config.serveFrontend !== false && existsSync(join(dist, 'index.html'))) frontendDir = dist;
+      const icfg = ctx.globalConfig.internal ?? {};
+      internal = { enabled: icfg.enabled === true, token: icfg.token ? resolveSecret(icfg.token, { configDir: ctx.runtime.configDir }) : null };
+      if (internal.enabled && !internal.token && !ctx.globalConfig.server?.tls?.requestClientCert) {
+        throw new Error('internal.enabled requires internal.token or mTLS (server.tls.requestClientCert)');
+      }
     },
 
     async start() {
@@ -49,12 +57,20 @@ export default function createGateway() {
       for (const mod of runtime.modules()) for (const route of mod.routes ?? []) router.add(route);
 
       const { host, port } = ctx.globalConfig.server;
-      server = createServer((req, res) => handle(req, res).catch((err) => {
+      const created = createServer((req, res) => handle(req, res).catch((err) => {
         ctx.logger.error('request failed', { url: req.url, error: String(err) });
         if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
-      }));
+        else res.end();
+      }), ctx.globalConfig.server?.tls, ctx.runtime.configDir);
+      server = created.server;
       await new Promise((ok) => server?.listen(port, host, () => ok(undefined)));
-      ctx.logger.info(`listening on http://${host}:${port}`, { frontend: frontendDir ?? 'not served' });
+      ctx.logger.info(`listening on ${created.protocol}://${host}:${port}`, {
+        frontend: frontendDir ?? 'not served',
+        internalApi: internal.enabled,
+      });
+      if (created.protocol === 'http' && !['127.0.0.1', '::1', 'localhost'].includes(host)) {
+        ctx.logger.warn('serving plain HTTP on a non-local interface; configure server.tls or terminate TLS in a reverse proxy');
+      }
     },
 
     async stop() {
@@ -91,6 +107,7 @@ export default function createGateway() {
         }
         const body = await readBody(req);
         const result = await route.handler({ params, query: url.searchParams, body, headers, session });
+        if (result && typeof result === 'object' && 'ndjson' in result) return sendNdjson(res, result.ndjson);
         return sendJson(res, 200, result);
       } catch (err) {
         // Errors with an explicit `status` are expected (400, 404, 501, ...); anything else is a 500.
@@ -103,9 +120,13 @@ export default function createGateway() {
       }
     }
 
-    if (url.pathname.startsWith('/rpc/') && req.method === 'POST') {
-      // TODO(M3): authenticate internal calls (mTLS / shared secret).
-      const [, , service, method] = url.pathname.split('/');
+    if (url.pathname.startsWith('/internal/v1/services/') && req.method === 'POST') {
+      if (!internal.enabled) return sendJson(res, 404, { error: 'not_found' });
+      if (internal.token && !tokenMatches(bearer(req.headers.authorization), internal.token)) {
+        return sendJson(res, 401, { error: 'unauthorized' });
+      }
+      const [service, method] = url.pathname.slice('/internal/v1/services/'.length).split('/');
+      if (!ctx.services.has(service)) return sendJson(res, 404, { error: 'unknown_service' });
       const api = ctx.services.get(service);
       if (typeof api[method] !== 'function') return sendJson(res, 404, { error: 'unknown_method' });
       const { args = [] } = (await readBody(req)) ?? {};
@@ -115,6 +136,24 @@ export default function createGateway() {
     if (frontendDir && req.method === 'GET') return serveStatic(res, frontendDir, url.pathname);
     sendJson(res, 404, { error: 'not_found' });
   }
+}
+
+/** @param {string | undefined} given @param {string} expected */
+function tokenMatches(given, expected) {
+  const a = Buffer.from(given ?? '');
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Stream an async iterable as newline-delimited JSON.
+ * @param {import('node:http').ServerResponse} res
+ * @param {AsyncIterable<unknown>} items
+ */
+async function sendNdjson(res, items) {
+  res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+  for await (const item of items) res.write(JSON.stringify(item) + '\n');
+  res.end();
 }
 
 /** @param {string | undefined} header */

@@ -4,6 +4,7 @@ import { createLogger } from './logger.js';
 import { ServiceRegistry } from './registry.js';
 import { Metrics } from './metrics.js';
 import { createCoreService } from './core-service.js';
+import { resolveSecret } from './secrets.js';
 
 /** All modules shipped with clyndata, in a sensible default order. */
 export const KNOWN_MODULES = [
@@ -11,6 +12,7 @@ export const KNOWN_MODULES = [
   'cache',
   'data-connector',
   'schema-mapping',
+  'script-runner',
   'session-orchestrator',
   'content-delivery',
   'gateway',
@@ -32,11 +34,12 @@ export class Runtime {
     this.configDir = configDir;
     this.instanceId = `${config.instance?.name ?? 'clyndata'}-${randomUUID().slice(0, 8)}`;
     this.logger = createLogger(config.logging, { instance: this.instanceId });
-    this.services = new ServiceRegistry(config.modules);
+    const internalToken = config.internal?.token ? resolveSecret(config.internal.token, { configDir }) : null;
+    this.services = new ServiceRegistry(config.modules, internalToken);
     this.metrics = new Metrics();
     this.startedAt = new Date();
     // Core services exist before any module is initialized.
-    this.services.register('core', createCoreService({ config, configDir }));
+    this.services.register('core', createCoreService({ config, configDir, logger: this.logger.child({ module: 'audit' }) }));
     this.services.register('metrics', this.metrics);
   }
 
@@ -44,7 +47,7 @@ export class Runtime {
   enabledModuleNames() {
     const enabled = this.config.modules?.enabled ?? ['*'];
     const list = enabled.includes('*') ? KNOWN_MODULES : enabled;
-    // The gateway is every node's HTTP endpoint (API routes, health, /rpc), so it is always loaded.
+    // The gateway is every node's HTTP endpoint (API routes, health, internal API), so it is always loaded.
     const withGateway = list.includes('gateway') ? list : [...list, 'gateway'];
     // A module configured with a url runs elsewhere.
     return withGateway.filter((/** @type {string} */ n) => !this.config.modules?.[n]?.url);

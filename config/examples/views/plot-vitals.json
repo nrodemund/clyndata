@@ -1,0 +1,22 @@
+{
+  "id": "plot-vitals",
+  "label": "Vitals plot (GenericPlotView)",
+  "contextType": "patient",
+  "context": {
+    "patientid": { "type": "id", "required": true },
+    "timerange": { "type": "timerange", "default": { "from": "-24h", "to": "now" } }
+  },
+  "reloadSeconds": 60,
+  "body": {
+    "type": "plot",
+    "title": "Vitals",
+    "load": "onLoad",
+    "traces": [
+      { "key": "sys", "item": "RR_Art_Syst", "style": { "line": "solid" } },
+      { "key": "dia", "item": "RR_Art_Dia", "style": { "connectTo": "sys" } },
+      { "key": "temp", "item": "BodyTemperature", "axis": "right" },
+      { "key": "hr", "item": "HeartRate", "style": { "color": "#16a34a" } },
+      { "key": "urine", "item": "Urine", "axis": "right2" }
+    ]
+  }
+}

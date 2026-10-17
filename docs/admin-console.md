@@ -7,7 +7,7 @@ Vue app, the frontend sessions or the views. Its purpose is:
 1. **Basic configuration**: inspect the resolved core config (secrets masked),
    connections and data sources, and test connections.
 2. **Profiling and statistics of the backend**: module registry, health,
-   request rates and latencies, cache hit rates, slow data definitions.
+   request rates and latencies, cache hit rates, slow items.
 
 It is **optional**. Production setups configured through the config file or
 environment variables can run without it (`admin.enabled: false`).
@@ -35,7 +35,7 @@ environment variables can run without it (`admin.enabled: false`).
 | Overview | instance, mode, uptime, config version, overall health |
 | Modules | all registered module instances (local + remote): status, version, endpoint, heartbeat, load |
 | Requests | per route: count, errors, p50 / p95 / max latency (rolling window) |
-| Data | per data definition / data source: executions, latency, rows, timeouts, slow-query list |
+| Data | per item / data source: executions, latency, rows, timeouts, slow-query list |
 | Cache | L1 / L2 size, hit rate, evictions |
 | Config | resolved core config, secrets masked; connection test |
 

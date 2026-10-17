@@ -1,0 +1,11 @@
+{
+  "name": "@clyndata/script-runner",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Runs item code (server transforms, script items) in sandboxed child processes; trusted mode and CLI only when enabled in the core config file.",
+  "exports": { ".": "./src/index.js" },
+  "dependencies": {
+    "@clyndata/core": "*"
+  }
+}

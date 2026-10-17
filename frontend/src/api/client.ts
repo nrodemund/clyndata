@@ -1,8 +1,8 @@
 // Typed client for the clyndata gateway (/api). The frontend only knows the
-// clyndata view model and named data definitions, never table names or SQL.
+// clyndata view model and items, never table names or SQL.
 
-export type AccessLevel = 'reader' | 'user' | 'editor' | 'admin' | 'superadmin';
-export const ACCESS_LEVELS: AccessLevel[] = ['reader', 'user', 'editor', 'admin', 'superadmin'];
+export type AccessLevel = 'viewer' | 'contributor' | 'editor' | 'admin' | 'superadmin';
+export const ACCESS_LEVELS: AccessLevel[] = ['viewer', 'contributor', 'editor', 'admin', 'superadmin'];
 
 export interface Session {
   user: string;
@@ -40,12 +40,14 @@ export interface Health {
 let token: string | null = null;
 export const setToken = (t: string | null) => (token = t);
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export const authHeaders = (): Record<string, string> => (token ? { authorization: `Bearer ${token}` } : {});
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
     headers: {
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...authHeaders(),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -65,6 +67,5 @@ export const api = {
   dataSources: () => request<DataSource[]>('GET', '/datasources'),
   patients: (dataSource: string, limit = 50, offset = 0) =>
     request<Page<PatientListItem>>('GET', `/datasources/${enc(dataSource)}/patients?limit=${limit}&offset=${offset}`),
-  data: <T = unknown>(definition: string, params: Record<string, unknown>) =>
-    request<T>('POST', `/data/${enc(definition)}`, { params }),
+  resetCache: (domain: 'views' | 'items' | 'data' | 'grants' | 'all') => request('POST', '/cache/reset', { domain }),
 };

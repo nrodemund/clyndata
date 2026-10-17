@@ -1,4 +1,6 @@
 // @ts-check
+import { appendFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { resolveSecrets, maskSecrets } from './secrets.js';
 
 /** Default module handling each connection kind (used when a connection has no `grants`). */
@@ -12,9 +14,11 @@ export const KIND_HANDLERS = {
 /**
  * The `core` service: named data sources and connections from the core config
  * file, with least-privilege secret resolution. See docs/core.md.
- * @param {{ config: Record<string, any>, configDir: string, env?: Record<string, string | undefined> }} opts
+ * @param {{ config: Record<string, any>, configDir: string, env?: Record<string, string | undefined>,
+ *   logger?: import('./logger.js').Logger }} opts
  */
-export function createCoreService({ config, configDir, env }) {
+export function createCoreService({ config, configDir, env, logger }) {
+  const auditFile = config.audit?.file ? resolve(configDir, config.audit.file) : null;
   const connections = config.connections ?? {};
   const dataSources = config.dataSources ?? {};
 
@@ -63,6 +67,18 @@ export function createCoreService({ config, configDir, env }) {
       const def = connectionDef(id);
       if (isGranted(def, moduleName)) return { id, ...resolveSecrets(def, { configDir, env }) };
       return { id, ...maskSecrets(def) };
+    },
+
+    /**
+     * Record an audit event (grants, data access, writes, config changes).
+     * Written as JSON lines to `audit.file` (if configured) and to the log.
+     * TODO(M2): pluggable audit sinks (database, SIEM) with retention as required by law.
+     * @param {{ action: string, user?: string, [k: string]: any }} event
+     */
+    async audit(event) {
+      const entry = { time: new Date().toISOString(), ...event };
+      logger?.info('audit', entry);
+      if (auditFile) await appendFile(auditFile, JSON.stringify(entry) + '\n');
     },
 
     /** Resolved config with all secrets masked (admin console). */

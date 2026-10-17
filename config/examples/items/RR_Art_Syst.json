@@ -1,0 +1,8 @@
+{
+  "id": "RR_Art_Syst",
+  "extends": "GenericVitalSignal",
+  "label": "Arterial blood pressure, systolic",
+  "params": { "conceptId": { "value": 3004249 } },
+  "filters": [{ "min": 0, "max": 300 }],
+  "display": { "color": "#dc2626", "unit": "mmHg", "normalRange": [90, 140] }
+}

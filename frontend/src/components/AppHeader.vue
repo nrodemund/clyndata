@@ -20,7 +20,7 @@ function onLevel(event: Event) {
     <label v-if="session.elevatedLevels.length" class="mode">
       <span>{{ session.configMode ? 'Config mode' : 'Normal mode' }}</span>
       <select :value="session.configMode ? session.session?.activeLevel : ''" @change="onLevel">
-        <option value="">{{ session.session?.maxLevel === 'reader' ? 'reader' : 'user' }}</option>
+        <option value="">{{ session.session?.maxLevel === 'viewer' ? 'viewer' : 'contributor' }}</option>
         <option v-for="l in session.elevatedLevels" :key="l" :value="l">{{ l }}</option>
       </select>
     </label>

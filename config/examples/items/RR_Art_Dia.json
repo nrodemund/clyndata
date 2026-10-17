@@ -1,0 +1,8 @@
+{
+  "id": "RR_Art_Dia",
+  "extends": "GenericVitalSignal",
+  "label": "Arterial blood pressure, diastolic",
+  "params": { "conceptId": { "value": 3012888 } },
+  "filters": [{ "min": 0, "max": 250 }],
+  "display": { "color": "#dc2626", "unit": "mmHg", "connectTo": "RR_Art_Syst" }
+}

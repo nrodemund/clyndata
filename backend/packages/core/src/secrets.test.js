@@ -34,8 +34,8 @@ test('connection credentials only for granted modules', () => {
 
 test('access levels are ordered', () => {
   assert.ok(levelAtLeast('admin', 'editor'));
-  assert.ok(!levelAtLeast('user', 'editor'));
-  assert.ok(!levelAtLeast('bogus', 'reader'));
-  assert.equal(normalLevel('superadmin'), 'user');
-  assert.equal(normalLevel('reader'), 'reader');
+  assert.ok(!levelAtLeast('contributor', 'editor'));
+  assert.ok(!levelAtLeast('bogus', 'viewer'));
+  assert.equal(normalLevel('superadmin'), 'contributor');
+  assert.equal(normalLevel('viewer'), 'viewer');
 });

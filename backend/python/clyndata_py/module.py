@@ -2,17 +2,20 @@
 
 Implements the HTTP side of the module contract:
   GET  /health                      -> {"status": "ok"}
-  POST /rpc/<service>/<method>      -> {"result": ...}   (body: {"args": [...]})
+  POST /internal/v1/services/<service>/<method>      -> {"result": ...}   (body: {"args": [...]})
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 
 SERVICE = "example"
+# Internal API token (same as core config internal.token). Use TLS (reverse proxy or ssl wrap) in production.
+TOKEN = os.environ.get("CLYNDATA_INTERNAL_TOKEN")
 
 
 def echo(*args: Any) -> list[Any]:
@@ -40,12 +43,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parts = self.path.strip("/").split("/")
-        if len(parts) != 3 or parts[0] != "rpc" or parts[1] != SERVICE or parts[2] not in METHODS:
+        if parts[:3] != ["internal", "v1", "services"] or len(parts) != 5 or parts[3] != SERVICE or parts[4] not in METHODS:
             self._send(404, {"error": "unknown_method"})
+            return
+        if TOKEN and self.headers.get("authorization") != f"Bearer {TOKEN}":
+            self._send(401, {"error": "unauthorized"})
             return
         length = int(self.headers.get("content-length") or 0)
         data = json.loads(self.rfile.read(length) or b"{}")
-        self._send(200, {"result": METHODS[parts[2]](*data.get("args", []))})
+        self._send(200, {"result": METHODS[parts[4]](*data.get("args", []))})
 
 
 def main() -> None:

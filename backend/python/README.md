@@ -8,7 +8,7 @@ clyndata module contract over HTTP, so the Node runtime treats them as
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /health` | `{ "status": "ok" \| "degraded" \| "down" }` |
-| `POST /rpc/<service>/<method>` | body `{ "args": [...] }` → `{ "result": ... }` |
+| `POST /internal/v1/services/<service>/<method>` | body `{ "args": [...] }` → `{ "result": ... }` |
 
 Register one in `config/clyndata.json`:
 

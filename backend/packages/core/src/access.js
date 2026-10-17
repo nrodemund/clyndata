@@ -1,7 +1,8 @@
 // @ts-check
 
 /** Ordered access levels, lowest first. See docs/access-levels.md. */
-export const ACCESS_LEVELS = /** @type {const} */ (['reader', 'user', 'editor', 'admin', 'superadmin']);
+// viewer: read-only (may save personal settings); contributor: may also write data through writable items.
+export const ACCESS_LEVELS = /** @type {const} */ (['viewer', 'contributor', 'editor', 'admin', 'superadmin']);
 
 /** @typedef {typeof ACCESS_LEVELS[number]} AccessLevel */
 
@@ -21,10 +22,10 @@ export function levelAtLeast(level, required) {
 }
 
 /**
- * Level a session works at outside config mode: "user", or "reader" if that is the maximum.
+ * Level a session works at outside config mode: "contributor", or "viewer" if that is the maximum.
  * @param {AccessLevel} maxLevel
  * @returns {AccessLevel}
  */
 export function normalLevel(maxLevel) {
-  return maxLevel === 'reader' ? 'reader' : 'user';
+  return maxLevel === 'viewer' ? 'viewer' : 'contributor';
 }

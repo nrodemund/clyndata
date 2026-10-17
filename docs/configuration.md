@@ -22,7 +22,7 @@ config/
 ├── clyndata.config.sqlite      default config store (git-ignored, created on first start)
 ├── profiles/
 │   └── omop-cdm-5.4.json       data-model profile shipped with clyndata
-└── examples/                   reference configs: production core config, views, data definitions
+└── examples/                   reference configs: production core config, items, views
 ```
 
 ## Resolution order
@@ -60,7 +60,8 @@ The admin console and frontend only ever show masked values.
 ```jsonc
 {
   "instance": { "name": "clyndata-local" },
-  "server":   { "host": "127.0.0.1", "port": 8080 },
+  "server":   { "host": "127.0.0.1", "port": 8080,
+                "tls": { "cert": { "file": "tls/server.crt" }, "key": { "file": "tls/server.key" } } },   // optional HTTPS
   "mode": "minimal",                       // "minimal" | "standard" | "distributed"
 
   "modules": {
@@ -72,13 +73,19 @@ The admin console and frontend only ever show masked values.
   "configStore": { "driver": "sqlite", "file": "clyndata.config.sqlite", "url": null },
   "cache": {
     "l1": { "maxEntries": 10000, "ttlSeconds": 300 },
-    "l2": { "driver": "none", "url": null }           // "none" | "redis"
+    "l2": { "driver": "none", "url": null },          // "none" | "redis"
+    "epochPollSeconds": 10                            // how fast instances follow cache domain resets
   },
+
+  "internal": { "enabled": false, "token": { "env": "CLYNDATA_INTERNAL_TOKEN" } },  // module-to-module REST API
+  "executors": { "trusted": { "enabled": false, "items": [] } },                    // non-sandboxed item code
+  "audit": { "file": "audit.jsonl" },                                               // audit events (JSON lines)
 
   "auth": {
     "superuser": { "name": "admin", "password": { "env": "CLYNDATA_SUPERUSER_PASSWORD" } },
     "autoLogin": false,                    // true only honored in "minimal" mode
-    "configModeIdleMinutes": 30            // planned
+    "configModeIdleMinutes": 30,           // planned
+    "grantTtlSeconds": 28800               // lifetime of context grants
   },
 
   "admin": { "enabled": true, "host": "127.0.0.1", "port": 8090, "token": { "env": "CLYNDATA_ADMIN_TOKEN" } },
@@ -86,7 +93,8 @@ The admin console and frontend only ever show masked values.
   "connections": {
     "icu-mssql": { "kind": "sql", "dialect": "mssql", "host": "…", "user": "…",
                    "password": { "env": "CLYNDATA_ICU_DB_PASSWORD" } },
-    "pacs-main": { "kind": "dicomweb", "url": "…", "grants": ["pacs"] }
+    "pacs-main": { "kind": "dicomweb", "url": "…", "grants": ["pacs"] },
+    "clyndata-store": { "kind": "sql", "dialect": "sqlite", "file": "clyndata.data.sqlite", "writable": true }
   },
   "dataSources": {
     "icu":  { "label": "ICU (OMOP)", "connection": "icu-mssql", "profile": "omop-cdm-5.4",
@@ -104,25 +112,31 @@ superuser password on first start. A complete production example is
 [`config/examples/core-config.production.json`](../config/examples/core-config.production.json).
 
 Details: [core.md](core.md) (core, secrets, module registration),
-[data-sources.md](data-sources.md) (connections, data sources, data definitions),
+[data-sources.md](data-sources.md) (connections, data sources),
+[items.md](items.md) (items, executors, trusted code),
 [access-levels.md](access-levels.md) (auth, levels, config mode),
+[access-control.md](access-control.md) (grants, audit),
+[security.md](security.md) (TLS, internal API), [caching.md](caching.md),
 [admin-console.md](admin-console.md).
 
 ## Config store content
 
 The config store keeps versioned documents in a portable schema
 (`config_entries(namespace, key, value_json, version, updated_at, updated_by)`)
-plus a global `config_version` counter. Every change bumps the version, which
-invalidates caches and lets other instances reload.
+plus a global `config_version` counter and one **epoch per cache domain**.
+Saving an entry bumps the epoch of its namespace (`items`, `views`, …), and
+other instances drop the affected cache entries within seconds (see
+[caching.md](caching.md)).
 
 | Namespace | Content | Edited by (level) |
 | --- | --- | --- |
 | `views` | view documents: draft + published versions, see [views.md](views.md) | editor |
-| `datadefs` | named data definitions, see [data-sources.md](data-sources.md#data-definitions) | admin |
+| `items` | items, see [items.md](items.md) | code: superadmin, children without code: admin |
+| `datatypes` | custom item datatypes (extend a built-in, add a schema) | superadmin |
 | `departments` | departments: members, data sources, views, patient scope | admin |
 | `users` | users and their maximum level (default: only the superuser) | admin (up to editor), superadmin |
 | `dataSources` | additional data sources created in the frontend (planned) | superadmin |
 | `profiles` | per-data-source overrides of profile mappings | superadmin |
 | `security` | superuser password hash, audit log references | system |
 | `ui` | default layouts, locale, branding | admin |
-| `personal` | per-user favorites and window layouts | user |
+| `personal` | per-user favorites and window layouts | viewer |

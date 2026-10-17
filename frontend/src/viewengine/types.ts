@@ -6,9 +6,15 @@ export interface TimeRange {
   to: string;
 }
 
-/** Context values: well-known keys (patientid, caseid, userid, departmentid, timerange) plus custom ones. */
+/**
+ * Context values: the data source plus well-known keys (patientid, caseid, studyuid,
+ * userid, departmentid, timerange) and custom ones. A context is always relative to
+ * its data source.
+ */
 export type Context = Record<string, unknown> & {
+  dataSource?: string;
   patientid?: string | number;
+  studyuid?: string;
   caseid?: string | number;
   userid?: string;
   departmentid?: string;
@@ -24,15 +30,22 @@ export interface ContextKeySpec {
   default?: unknown;
 }
 
-export interface DataBinding {
-  /** id of a named data definition */
-  def: string;
-  params: Record<string, Bindable>;
+/** One item loaded by an element (a plot trace, a table source, ...). */
+export interface ItemBinding {
+  key: string;
+  item: string;
+  /** values for overridable item parameters */
+  params?: Record<string, Bindable>;
+  /** display overrides (color, axis, line, connectTo, ...) on top of the item's display defaults */
+  style?: Record<string, unknown>;
+  axis?: string;
 }
 
 export interface OpenAction {
   open: string;
   as: 'window' | 'replace';
+  /** window host preference; the desktop app always uses native windows */
+  host?: 'inapp' | 'browser' | 'desktop';
   context?: Record<string, Bindable>;
   /** window keeps following the opener's context */
   linked?: boolean;
@@ -45,9 +58,14 @@ export interface ElementConfig {
   layout?: Record<string, unknown>;
   /** overrides for this element and its subtree */
   context?: Record<string, Bindable>;
-  data?: DataBinding;
-  /** context key -> path in the selected item, e.g. { caseid: "row.case_id" } */
+  /** items this element loads with the current context */
+  traces?: ItemBinding[];
+  /** when to load: on view load (default) or on a user action */
+  load?: 'onLoad' | 'onAction';
+  /** context key -> path in the selected entry, e.g. { caseid: "row.case_id" }; { context: "row" } adopts a produced context incl. its grant */
   publish?: Record<string, string>;
+  /** element switches to another context type (e.g. a DICOM viewer on a pacs-study) */
+  contextType?: string;
   visibleIf?: Bindable;
   action?: OpenAction;
   children?: ElementConfig[];
@@ -67,7 +85,11 @@ export interface ViewRefConfig extends ElementConfig {
 export interface ViewDocument {
   id: string;
   label: string;
+  /** type of the parent context the view needs a grant for (patient, department, pacs-study, ...) */
+  contextType?: string;
   context: Record<string, ContextKeySpec>;
+  /** reload the view configuration every n seconds (no push; docs/caching.md) */
+  reloadSeconds?: number;
   body: ElementConfig;
 }
 

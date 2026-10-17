@@ -11,6 +11,8 @@ export async function connect(conn) {
   } catch {
     throw new Error('Connection "' + conn.id + '" uses dialect "mssql", which requires: npm install mssql');
   }
+  // Placeholder style for toPositional(): (i) => @p${i}
+  // TLS: honor conn.tls ({ required, ca, rejectUnauthorized }); default to encrypted connections.
   // TODO: pool from conn (host, database, user, password, pool), read-only session, statement timeout (conn.statementTimeoutMs),
   // parameter binding, dialect-specific paginate() and quoteIdent().
   throw new Error('mssql adapter not implemented yet');

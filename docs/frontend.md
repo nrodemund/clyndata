@@ -1,7 +1,9 @@
 # Frontend
 
 HTML5 single-page application in `frontend/`, built with **Vue 3**, **Vite**,
-**TypeScript**, **Vue Router** and **Pinia**.
+**TypeScript**, **Vue Router** and **Pinia**. It runs in the browser and, later,
+inside a **desktop app** (Electron) that adds native windows. The code is the
+same in both.
 
 ```
 frontend/
@@ -14,6 +16,8 @@ frontend/
 │   ├── stores/             Pinia stores (session, ui)
 │   ├── api/                typed API client (fetch wrapper)
 │   ├── viewengine/         view config types, context resolution, element registry
+│   ├── items/              item types, streaming item client, grants, sandboxed post-process
+│   ├── windows/            window manager: in-app, browser and desktop window adapters
 │   ├── views/              page-level components
 │   └── components/         reusable UI (timeline, flowsheet grid, …)
 └── public/
@@ -21,10 +25,12 @@ frontend/
 
 ## Principles
 
-- **Backend agnostic as well.** The frontend only knows the clyndata view
-  model returned by content-delivery. It never sees table names or SQL.
-- **Configuration-driven views.** Flowsheet rows, groupings, units and colors
-  come from view definitions in the config store.
+- **Backend agnostic as well.** The frontend only knows views, contexts and
+  **items** (JSON values with a datatype). It never sees table names or SQL.
+- **Configuration-driven views.** What is shown comes from view documents, and
+  display defaults (color, unit, chart type) come from items.
+- **Async loading.** Views load their items on load or on action, in one
+  streamed batch per granted context. Each part renders when its item arrives.
 - **Large data.** Timelines and flowsheets must handle long ICU stays, so use
   virtualized rendering and time-window based loading.
 - **Static deployable.** `npm run build:frontend` produces `frontend/dist`.
@@ -43,9 +49,36 @@ Screens are **configured views**, not hard-coded pages. See [views.md](views.md)
 - Planned (M1): a recursive renderer, selection publishing, a window manager
   for views opened as windows, and the view editor in config mode.
 
+## Items in the frontend
+
+- `items/client.ts`: `requestGrant(type, keys)` and `queryItems(grant,
+  context, requests, onResult)`. The client reads the NDJSON stream, applies
+  client post-processing, and calls `onResult` per item. After a browser
+  reload (F5) it sends `x-clyndata-reload: 1` for about 10 s, which bypasses
+  backend caches for admins (see [caching.md](caching.md)).
+- `items/postprocess.ts`: runs item `postprocess` code in a dedicated Web
+  Worker without network, storage or DOM APIs, with a timeout.
+- `itemInfo(id)` loads item metadata (display, datatype, post-process), cached
+  until reload.
+
+## Windows and the desktop app
+
+Views opened as windows go through `windows/manager.ts`. Adapters exist per
+host: `inapp` (floating or docked panel), `browser` (`window.open`, context
+sync via `BroadcastChannel`), and `desktop` (Electron `BrowserWindow` through a
+preload bridge `clyndataDesktop`, IPC). Inside the desktop app, windows always
+open natively. The adapters are planned (M1/M2). The interface is in place.
+
+## Item Studio (planned)
+
+Config-mode workspace for items: catalog by category and inheritance, form
+editing of metadata, display, params and filters, **Monaco** editors for code
+(superadmin), test runner (`POST /api/items/:id/test`) and live preview
+against a granted context. See [items.md](items.md#configuring-coding-and-testing-items-item-studio).
+
 ## Config mode
 
-The header shows the current mode. Users whose maximum level is above `user`
+The header shows the current mode. Users whose maximum level is above `contributor`
 can switch into config mode and pick a level (editor, admin, superadmin). The
 backend enforces the active level, and the UI only hides or shows editing
 tools accordingly (`useSessionStore().can('editor')`). See
@@ -61,4 +94,4 @@ tools accordingly (`useSessionStore().can('editor')`). See
 | Flowsheet | vitals / labs grid with configurable rows and time buckets |
 | Medication chart | orders and administrations, infusion rates |
 | Documents | clinical notes |
-| Config mode | view editor (editor), departments and data definitions (admin), data sources (superadmin), all inside the frontend |
+| Config mode | view editor (editor), departments and items without code (admin), Item Studio with code and data sources (superadmin), all inside the frontend |

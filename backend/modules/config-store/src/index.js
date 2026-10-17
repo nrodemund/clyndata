@@ -43,6 +43,9 @@ export default function createConfigStore() {
       /** @param {string} ns */
       list: (ns) => driver.list(ns),
       version: () => driver.version(),
+      epochs: () => driver.epochs(),
+      /** @param {string} domain */
+      bumpEpoch: (domain) => driver.bumpEpoch(domain),
     },
   };
 }

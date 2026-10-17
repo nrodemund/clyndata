@@ -10,9 +10,16 @@ export class ServiceRegistry {
   /** @type {Record<string, any>} */
   #modulesConfig;
 
-  /** @param {Record<string, any>} modulesConfig the `modules` config section */
-  constructor(modulesConfig = {}) {
+  /** @type {string | null} */
+  #internalToken;
+
+  /**
+   * @param {Record<string, any>} modulesConfig the `modules` config section
+   * @param {string | null} [internalToken] token for calls to other nodes' internal API
+   */
+  constructor(modulesConfig = {}, internalToken = null) {
     this.#modulesConfig = modulesConfig;
+    this.#internalToken = internalToken;
   }
 
   /**
@@ -36,7 +43,7 @@ export class ServiceRegistry {
     const local = this.#local.get(name);
     if (local) return local;
     const url = this.#modulesConfig[name]?.url;
-    if (url) return createRemoteProxy(name, url);
+    if (url) return createRemoteProxy(name, url, this.#internalToken);
     throw new Error(`Service "${name}" is neither loaded locally nor configured as remote (modules.${name}.url)`);
   }
 
@@ -46,21 +53,22 @@ export class ServiceRegistry {
 }
 
 /**
- * Remote transport: HTTP/JSON RPC to `${url}/rpc/<service>/<method>`.
- * Skeleton implementation; retries, timeouts, auth and discovery come later.
+ * Remote transport: REST/JSON calls to `${url}/internal/v1/services/<service>/<method>`
+ * (HTTPS + token / mTLS in production). Retries, timeouts and discovery come later.
  * @param {string} name
  * @param {string} baseUrl
+ * @param {string | null} token
  */
-function createRemoteProxy(name, baseUrl) {
+function createRemoteProxy(name, baseUrl, token) {
   return new Proxy(
     {},
     {
       get(_t, method) {
         if (typeof method !== 'string' || method === 'then') return undefined;
         return async (/** @type {any[]} */ ...args) => {
-          const res = await fetch(`${baseUrl.replace(/\/$/, '')}/rpc/${name}/${method}`, {
+          const res = await fetch(`${baseUrl.replace(/\/$/, '')}/internal/v1/services/${name}/${method}`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
             body: JSON.stringify({ args }),
           });
           if (!res.ok) throw new Error(`Remote ${name}.${method} failed: HTTP ${res.status}`);

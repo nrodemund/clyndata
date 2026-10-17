@@ -15,10 +15,11 @@ python/           optional Python modules (same contract over HTTP)
 | Module | Service name | Depends on | Status |
 | --- | --- | --- | --- |
 | *(runtime)* | `core`, `metrics`, `runtime` | – | data sources, connections + secret grants, metrics |
-| gateway | – | (all local modules' routes) | HTTP server, router, level check, /rpc, static frontend |
+| gateway | – | (all local modules' routes) | HTTP(S) server, router, level check, internal REST API, NDJSON, static frontend |
 | admin-console | – | – | own port, token auth, stats, masked config |
-| session-orchestrator | `session` | cache, config-store | superuser login, config mode / access levels |
-| content-delivery | `content` | cache, config-store, schema-mapping, data-connector | data sources, patient list, data definitions (validation) |
+| session-orchestrator | `session` | cache, config-store | superuser login, config mode / access levels, typed context grants (narrowing, derived) |
+| content-delivery | `content` | cache, config-store, session-orchestrator, schema-mapping, data-connector | items: batch query (NDJSON), grant check, cache, executors, save rules, tests; views API |
+| script-runner | `scripts` | – | sandboxed item code (permission model + vm), trusted mode + cli only if enabled |
 | cache | `cache` | – | L1 LRU + single-flight; Redis L2 basic |
 | config-store | `config` | – | SQLite driver; PostgreSQL stub |
 | data-connector | `data` | – (uses `core`) | kind `sql`: sqlite adapter; pg / mssql / mysql stubs |

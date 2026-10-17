@@ -25,6 +25,7 @@ export async function connect(conn, { schemas, configDir }) {
     async query(sql, params = []) {
       return { rows: db.prepare(sql).all(...params) };
     },
+    placeholder: () => '?',
     quoteIdent: (name) => `"${name.replaceAll('"', '""')}"`,
     paginate: (sql, { limit, offset }) => `${sql} LIMIT ${Number(limit)} OFFSET ${Number(offset)}`,
     async close() {

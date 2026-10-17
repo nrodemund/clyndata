@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Builds view payloads (patient list, timeline, flowsheet) from mapped data, cached.",
-  "exports": { ".": "./src/index.js" },
+  "exports": {
+    ".": "./src/index.js"
+  },
   "dependencies": {
-    "@clyndata/core": "*"
+    "@clyndata/core": "*",
+    "@clyndata/items": "*"
   }
 }

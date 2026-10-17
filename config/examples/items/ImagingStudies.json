@@ -1,0 +1,16 @@
+{
+  "id": "ImagingStudies",
+  "category": "imaging",
+  "label": "Imaging studies",
+  "description": "PACS studies of the granted patient. Each study becomes a derived pacs-study grant (docs/access-control.md).",
+  "datatype": "context-list",
+  "contextType": "patient",
+  "produces": true,
+  "read": {
+    "kind": "dicomweb",
+    "qido": "studies",
+    "match": { "PatientID": ":patientid" },
+    "bind": { "patientid": "$context.patientid" }
+  },
+  "display": { "columns": ["label", "date", "modality"] }
+}

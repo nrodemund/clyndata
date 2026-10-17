@@ -1,49 +1,47 @@
 # Roadmap
 
-## M0 – Skeleton *(current)*
-- [x] Repository layout, npm workspaces
-- [x] Module contract, runtime, service registry (local transport)
-- [x] Bootstrap config loader with env overrides
-- [x] Vue/Vite frontend shell
-- [x] Documentation and ADRs
-- [x] Concepts: core process, named connections/data sources, data definitions, views & context, access levels, admin console
-- [x] Core service with secret grants, superuser + config mode, admin console skeleton, view engine types
+## M0 – Skeleton and concepts *(current)*
+- [x] Repository layout, npm workspaces, module contract, runtime, service registry
+- [x] Core config file, connections/data sources, secret grants, admin console skeleton
+- [x] Access levels (viewer, contributor, editor, admin, superadmin), superuser, config mode
+- [x] Items: model, datatypes, inheritance, save rules, binding, shaping, fixture tests
+- [x] Batch item query with NDJSON streaming, SQL executor, sandboxed script-runner, trusted gate
+- [x] Typed context grants (narrowing only), derived grants, audit events
+- [x] Cache domains with epochs, domain reset, admin reload bypass, time quantization
+- [x] TLS support (gateway, admin console), authenticated internal REST API
+- [x] Frontend: streaming item client, sandboxed post-process worker, view/window types
 
 ## M1 – Minimal viewer on SQLite/OMOP
-- [ ] config-store: SQLite driver with versioned entries and migrations
-- [ ] data-connector: sqlite and postgres adapters
-- [ ] schema-mapping: OMOP CDM 5.4 profile (patient, encounter, measurement)
-- [ ] content-delivery: patient list and flowsheet payloads
-- [ ] cache: L1 LRU with `wrap` and single-flight
-- [ ] data definitions: execution for kind `sql` via schema-mapping (OMOP measurement, person, visit)
-- [ ] view engine: renderer, containers (vbox/hbox/tabs), label, plot, table, selections, windows
-- [ ] views in the config store: draft / publish / history, `patient-overview` default view
-- [ ] frontend: patient list, patient header, basic flowsheet
-- [ ] sample dataset (e.g. Eunomia / synthetic OMOP in SQLite)
+- [ ] view engine: renderer, containers (vbox/hbox/tabs), label, plot (traces), table, selections
+- [ ] window manager adapters: in-app and browser windows (BroadcastChannel)
+- [ ] views from the config store: draft / publish / history, `patient-overview` default view
+- [ ] built-in items: patient list (department context), cases, vitals (OMOP measurement)
+- [ ] sample dataset (e.g. Eunomia / synthetic OMOP in SQLite) + example items loaded on first start
+- [ ] postgres adapter (with TLS)
 
 ## M2 – Production basics
-- [ ] session-orchestrator: local users, roles, permission scopes, OIDC
-- [ ] mssql and mysql adapters
-- [ ] cache L2 (Redis) and pub/sub invalidation
-- [ ] config-store PostgreSQL driver and hot reload by config version
-- [ ] config mode in the frontend: view editor, departments, data definitions
-- [ ] users and departments, audit log of config changes, config-mode idle timeout
-- [ ] structured logging, metrics, health aggregation
+- [ ] Item Studio: catalog, forms, Monaco editors, test runner, live preview
+- [ ] writable items: write executor, clyndata store, audit before/after
+- [ ] users and departments, grant policies (department membership), audit sink + viewer
+- [ ] session-orchestrator: OIDC / LDAP, config-mode idle timeout
+- [ ] mssql and mysql adapters, http executor (REST, Typesense, LLM endpoints)
+- [ ] cache L2 (Redis), pub/sub for faster domain resets
+- [ ] config-store PostgreSQL driver
+- [ ] custom datatypes with JSON schema validation
 
-## M3 – Scale-out
-- [ ] remote transport (HTTP/JSON RPC) and service discovery config
+## M3 – Scale-out and desktop
 - [ ] remote module registration with the core (join token → mTLS), secret delivery
-- [ ] pacs module (DICOMweb) and image element
-- [ ] container images, docker-compose, Helm chart
-- [ ] load tests, benchmark suite
+- [ ] pacs module (DICOMweb) and DICOM viewer element
+- [ ] desktop app (Electron) with native windows
+- [ ] roles; break-the-glass; time-bounded grants in the UI
+- [ ] container images, docker-compose, Helm chart; load tests
 - [ ] Python worker modules (scores, analytics)
 
 ## Open decisions
-- Is a `patientid` always relative to one data source, or is there a cross-source patient identity (e.g. OMOP person ↔ PACS PatientID mapping)?
-- What exactly can `user` do beyond `reader` (personal favorites/layouts only, or also personal view copies)?
+- Cross-source identity: how patient identifiers map between data sources (e.g. OMOP person ↔ PACS PatientID): items that produce contexts, an MPI, or both?
 - Department patient scope: by care site / unit in the data source, by explicit lists, or both?
-- Windows: in-app floating/docked windows only, or also real browser windows (multi-monitor)?
-- Query builder: Kysely vs. Knex vs. own minimal renderer
+- Item versioning: drafts + published versions like views, or versioned on every save?
+- Stronger sandbox (isolated-vm, container per run) vs. permission model + network-less container
+- Query builder for generic SQL items: Kysely vs. Knex vs. own minimal renderer
 - Inter-module transport beyond HTTP (NATS, Redis streams, gRPC)
-- Frontend component library (own design system vs. PrimeVue / Vuetify)
-- Charting library for timelines and vitals curves
+- Frontend component library and charting library

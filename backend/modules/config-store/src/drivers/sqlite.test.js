@@ -10,5 +10,8 @@ test('stores versioned entries', async () => {
   await d.set('datasets', 'demo', { dialect: 'postgres' });
   assert.equal(await d.version(), 2);
   assert.deepEqual(await d.list('datasets'), [{ key: 'demo', value: { dialect: 'postgres' }, version: 2 }]);
+  assert.deepEqual(await d.epochs(), { datasets: 2 });
+  assert.equal(await d.bumpEpoch('data'), 1);
+  assert.deepEqual(await d.epochs(), { datasets: 2, data: 1 });
   await d.close();
 });

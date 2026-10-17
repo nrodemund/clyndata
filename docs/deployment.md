@@ -46,7 +46,7 @@ Gateway node:
   "mode": "distributed",
   "modules": {
     "enabled": ["gateway", "session-orchestrator"],
-    "content-delivery": { "url": "http://content-delivery.internal:8081" }
+    "content-delivery": { "url": "https://content-delivery.internal:8081" }
   }
 }
 ```
@@ -57,11 +57,24 @@ Content-delivery node:
 npm run start:module -- content-delivery,cache,schema-mapping
 ```
 
-with `"data-connector": { "url": "http://data.internal:8082" }`.
+with `"data-connector": { "url": "https://data.internal:8082" }` and the shared `internal.token` (or mTLS).
 
 Modules marked with a `url` are resolved as **remote proxies** by the
 service registry. Internal endpoints can sit behind their own load
 balancers or a service mesh (Kubernetes services, Consul, …).
+
+## TLS
+
+Serve the gateway over HTTPS (`server.tls`) or behind a TLS-terminating
+reverse proxy. Use HTTPS and a token or mTLS for module-to-module calls in
+distributed setups (`internal`). Set `tls.required` on database connections.
+See [security.md](security.md).
+
+## Desktop app (planned)
+
+An Electron shell (`desktop/`, later) loads the same frontend from the
+gateway URL and adds native windows (multi-monitor) through a preload bridge.
+It does not need separate backend changes.
 
 ## Containers (planned)
 
@@ -74,7 +87,8 @@ balancers or a service mesh (Kubernetes services, Consul, …).
 ## Operational checklist
 
 - Health: `GET /api/health` (aggregated) and per module.
+- script-runner: run without network access (sandbox limit, see [items.md](items.md#code-and-sandboxing)).
 - Logs: structured JSON in production (`logging.format = "json"`).
 - Metrics: Prometheus endpoint (planned).
 - Secrets: environment or secret store, never in `clyndata.json`.
-- The target DB user must be **read-only**.
+- Database users for read-only connections must be **read-only**; only connections marked `writable` get write rights.
