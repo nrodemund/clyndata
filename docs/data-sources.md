@@ -140,7 +140,10 @@ Every adapter must:
 ## Data-model profiles
 
 A profile maps the clyndata entity model onto a concrete schema. The
-initial profile is **OMOP CDM 5.4** (`config/profiles/omop-cdm-5.4.json`):
+initial profile is **OMOP CDM 5.4**. It is built in
+(`backend/modules/schema-mapping/profiles/omop-cdm-5.4.json`). A project can add
+profiles or override a built-in one with the same `id` in
+`<project folder>/profiles/`, e.g. for a local OMOP variant:
 
 | Entity | OMOP tables |
 | --- | --- |

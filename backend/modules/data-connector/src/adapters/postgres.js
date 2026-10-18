@@ -58,6 +58,14 @@ export async function connect(conn, { statementTimeoutMs }) {
       } catch (err) {
         const e = /** @type {any} */ (err);
         if (e.code === '57014') throw Object.assign(new Error('query timed out (statementTimeoutMs)'), { status: 504, code: 'query_timeout' });
+        // Connection / authentication problems: clear status for clients, details only in the server log.
+        if (['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH', 'ECONNRESET'].includes(e.code) || ['28P01', '28000', '3D000'].includes(e.code)) {
+          throw Object.assign(new Error(`data source connection "${conn.id}" is not reachable or rejected the login`), {
+            status: 503,
+            code: 'data_source_unavailable',
+            cause: err,
+          });
+        }
         throw err;
       }
     },

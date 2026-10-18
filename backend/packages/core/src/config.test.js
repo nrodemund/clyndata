@@ -17,3 +17,8 @@ test('loadConfig falls back to defaults without files', () => {
   assert.equal(config.server.port, 8080);
   assert.equal(config.configStore.driver, 'sqlite');
 });
+
+test('secret-like CLYNDATA_* variables are not config overrides', () => {
+  const out = fromEnv({ CLYNDATA_OMOP_DB_PASSWORD: 'x', CLYNDATA_TEST_PG_URL: 'y', CLYNDATA_CONFIGSTORE__DRIVER: 'postgres' });
+  assert.deepEqual(out, { configstore: { driver: 'postgres' } });
+});

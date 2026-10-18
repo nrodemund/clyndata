@@ -2,6 +2,10 @@
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Frontend build next to the program (independent of where the project config lives). */
+const BUILTIN_FRONTEND = fileURLToPath(new URL('../../../../frontend/dist', import.meta.url));
 import { levelAtLeast, createServer, resolveSecret, describeError } from '@clyndata/core';
 import { createRouter } from './router.js';
 
@@ -47,7 +51,8 @@ export default function createGateway() {
 
     async init(c) {
       ctx = c;
-      const dist = resolve(ctx.runtime.configDir, ctx.config.frontendDist ?? '../frontend/dist');
+      // An explicit `frontendDist` is relative to the config dir; the default is the program's own build.
+      const dist = ctx.config.frontendDist ? resolve(ctx.runtime.configDir, ctx.config.frontendDist) : BUILTIN_FRONTEND;
       if (ctx.config.serveFrontend !== false && existsSync(join(dist, 'index.html'))) frontendDir = dist;
       const icfg = ctx.globalConfig.internal ?? {};
       internal = { enabled: icfg.enabled === true, token: icfg.token ? resolveSecret(icfg.token, { configDir: ctx.runtime.configDir }) : null };

@@ -27,4 +27,7 @@ Guidance for AI agents working in this repository.
   `backend/packages/core/src/schemas/`; the shipped configuration lives in `config/seed/` (ADR-0012).
 - Throw `httpError(status, code, message)` for expected errors; never leak internals in responses.
 - Use only synthetic data (`npm run demo:data`); never commit data files.
+- Program vs. project: anything project-specific is resolved against the config dir
+  (`--config` / `CLYNDATA_CONFIG_DIR`); program defaults (built-in profiles, frontend build)
+  are resolved against the install dir. `config/` in the repo is only the demo project.
 - Update the docs in `docs/` when behavior or configuration changes.

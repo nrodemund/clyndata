@@ -13,8 +13,7 @@
       "*"
     ],
     "gateway": {
-      "serveFrontend": true,
-      "frontendDist": "../frontend/dist"
+      "serveFrontend": true
     },
     "content-delivery": {
       "maxConcurrentQueries": 16

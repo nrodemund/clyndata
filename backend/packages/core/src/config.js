@@ -51,10 +51,16 @@ function readJson(file) {
   }
 }
 
+/** Top-level settings that environment variables may override (from the core config schema). */
+const TOP_LEVEL = new Set(Object.keys(SCHEMAS.coreConfig.properties).map((k) => k.toLowerCase()));
+
 /**
  * CLYNDATA_SERVER__PORT=9000 -> { server: { port: 9000 } }
  * Segments are converted to camelCase: CONFIGSTORE stays "configstore", so
  * matching against existing keys is case-insensitive (see deepMerge).
+ * Only variables whose first segment is a known top-level setting are overrides;
+ * others (e.g. secrets such as CLYNDATA_ICU_DB_PASSWORD referenced via { "env": … })
+ * are left alone.
  * @param {Record<string, string|undefined>} env
  */
 export function fromEnv(env) {
@@ -62,6 +68,8 @@ export function fromEnv(env) {
   const out = {};
   for (const [name, raw] of Object.entries(env)) {
     if (!name.startsWith(ENV_PREFIX) || raw === undefined || name === 'CLYNDATA_CONFIG_DIR') continue;
+    const first = name.slice(ENV_PREFIX.length).split('__')[0].replace(/_/g, '').toLowerCase();
+    if (!TOP_LEVEL.has(first)) continue;
     const path = name.slice(ENV_PREFIX.length).split('__').map(toCamel);
     let node = out;
     for (const seg of path.slice(0, -1)) node = node[seg] ??= {};

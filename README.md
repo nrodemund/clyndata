@@ -52,7 +52,7 @@ clyndata/
 │   │   ├── data-connector/   connections of kind sql: mssql, postgres, mysql, sqlite
 │   │   └── schema-mapping/   data-model profiles (OMOP CDM …) → clyndata view model
 │   └── python/               optional Python modules (analytics, NLP, heavy compute)
-├── config/                   core config file, profiles, seed (items, views), examples
+├── config/                   demo project: core config file, seed (items, views), examples
 ├── scripts/                  synthetic OMOP dataset generator
 └── docs/                     architecture, configuration, modules, deployment, ADRs
 ```
@@ -77,6 +77,15 @@ logged in as the single superuser. Use the header switch to enter config mode.
 To view your own dataset, add a connection and data source to
 `config/local.json` (see [docs/data-sources.md](docs/data-sources.md)), then add
 or adapt items in `config/seed/` or in config mode.
+
+Your own project lives outside the program folder:
+
+```bash
+node backend/packages/cli/src/bin.js init /data/clyndata_omop --pg postgres://user@host/omop --schema cdm --timezone Europe/Berlin
+node backend/packages/cli/src/bin.js start --config /data/clyndata_omop
+```
+
+See [docs/configuration.md](docs/configuration.md#project-folders).
 
 ```bash
 npm run check             # lint, type check, tests, frontend build

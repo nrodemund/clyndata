@@ -1,11 +1,16 @@
 // @ts-check
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Profiles shipped with clyndata (part of the program, not of a project). */
+const BUILTIN_DIR = fileURLToPath(new URL('../profiles/', import.meta.url));
 
 /**
- * schema-mapping: loads data-model profiles (config/profiles/*.json, plus
- * overrides from the config store namespace "profiles") and resolves view-model
- * entities to physical tables/columns for a dataset.
+ * schema-mapping: loads data-model profiles and resolves entities to physical
+ * tables/columns for a data source. Built-in profiles come with the program;
+ * `<config dir>/profiles/*.json` adds project profiles or overrides built-in
+ * ones with the same id (e.g. a local OMOP variant).
  * @type {import('@clyndata/core').ModuleFactory}
  */
 export default function createSchemaMapping() {
@@ -20,13 +25,26 @@ export default function createSchemaMapping() {
     
     async init(c) {
       ctx = c;
-      const dir = resolve(ctx.runtime.configDir, 'profiles');
-      const files = await readdir(dir).catch(() => []);
-      for (const f of files.filter((f) => f.endsWith('.json'))) {
-        const profile = JSON.parse(await readFile(resolve(dir, f), 'utf8'));
-        profiles.set(profile.id, profile);
+      /** @type {Record<string, string>} */
+      const origin = {};
+      for (const [source, dir] of [['built-in', BUILTIN_DIR], ['project', resolve(ctx.runtime.configDir, 'profiles')]]) {
+        const files = await readdir(dir).catch(() => []);
+        for (const f of files.filter((f) => f.endsWith('.json')).sort()) {
+          const file = resolve(dir, f);
+          let profile;
+          try {
+            profile = JSON.parse(await readFile(file, 'utf8'));
+          } catch (err) {
+            throw new Error(`Invalid profile ${file}: ${/** @type {Error} */ (err).message}`);
+          }
+          if (typeof profile?.id !== 'string' || typeof profile.entities !== 'object') {
+            throw new Error(`Invalid profile ${file}: "id" and "entities" are required`);
+          }
+          profiles.set(profile.id, profile);
+          origin[profile.id] = source;
+        }
       }
-      ctx.logger.info('profiles loaded', { profiles: [...profiles.keys()] });
+      ctx.logger.info('profiles loaded', { profiles: origin });
     },
 
     async health() {

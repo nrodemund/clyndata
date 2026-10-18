@@ -59,7 +59,6 @@ const window6h = { from: new Date(NOW - 6 * 3600e3).toISOString(), to: new Date(
 for (const backend of PG ? ['sqlite', 'postgres'] : ['sqlite']) {
   test(`${backend}: items, grants, versions, views, limits, time zones`, async (t) => {
     const dir = mkdtempSync(join(tmpdir(), `clyndata-it-${backend}-`));
-    cpSync(join(REPO, 'config/profiles'), join(dir, 'profiles'), { recursive: true });
     cpSync(join(REPO, 'config/seed'), join(dir, 'seed'), { recursive: true });
     const data = generate({ patients: 3, days: 2, now: NOW, timezone: 'Europe/Berlin' });
     const schema = `cdm_it_${process.pid}`;

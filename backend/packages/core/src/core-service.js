@@ -65,7 +65,18 @@ export function createCoreService({ config, configDir, env, logger }) {
      */
     connection(id, moduleName) {
       const def = connectionDef(id);
-      if (isGranted(def, moduleName)) return { id, ...resolveSecrets(def, { configDir, env }) };
+      if (isGranted(def, moduleName)) {
+        try {
+          return { id, ...resolveSecrets(def, { configDir, env }) };
+        } catch (err) {
+          // Name of the missing variable/file only in the server log, not in responses.
+          logger?.error('connection secret not available', { connection: id, error: /** @type {Error} */ (err).message });
+          throw Object.assign(new Error(`connection "${id}": a configured secret is not available (see server log)`), {
+            status: 503,
+            code: 'data_source_misconfigured',
+          });
+        }
+      }
       return { id, ...maskSecrets(def) };
     },
 
