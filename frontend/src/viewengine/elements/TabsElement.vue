@@ -6,6 +6,8 @@ import { knownIcon } from '@/icons';
 const props = defineProps<{ el: ElementConfig }>();
 const tabs = computed(() => (props.el.children ?? []).filter((c) => c.type === 'tab'));
 const active = ref(0);
+// A tab's own context overrides apply to its children (rendered as one column).
+const panel = (tab: ElementConfig): ElementConfig => ({ type: 'vbox', context: tab.context, children: tab.children ?? [] });
 // Only the active tab is rendered, so its items load when the tab is opened ("on action").
 
 // Sliding indicator under the active tab.
@@ -38,7 +40,7 @@ watch(active, moveIndicator);
     </div>
     <Transition name="tab" mode="out-in">
       <div v-if="tabs[active]" :key="active" class="cd-tab-panel" role="tabpanel">
-        <CdElement v-for="(c, i) in tabs[active].children ?? []" :key="`${active}-${i}`" :el="c" />
+        <CdElement :el="panel(tabs[active])" />
       </div>
     </Transition>
   </div>

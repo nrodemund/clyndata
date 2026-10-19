@@ -25,7 +25,7 @@ const viewRef = computed(() => (props.el.type === 'view' ? (props.el as ViewRefC
 
 <template>
   <template v-if="visible">
-    <ViewHost v-if="viewRef" :view-id="viewRef.ref" :context="viewRef.context" :preview="scope?.preview" />
+    <ViewHost v-if="viewRef" :view-id="viewRef.ref" :context="viewRef.context" :preview="scope?.preview" :exports="viewRef.export" />
     <component :is="component" v-else-if="component" :el="el" />
     <div v-else class="cd-unknown">Unknown element type “{{ el.type }}”</div>
   </template>

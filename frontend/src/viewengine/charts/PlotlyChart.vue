@@ -50,7 +50,7 @@ async function render() {
     showlegend: props.options.legend !== false,
     legend: { orientation: 'h', y: -0.2 },
     barmode: 'overlay',
-    xaxis: { type: 'date', gridcolor: colors.grid, color: colors.muted },
+    xaxis: { type: 'date', gridcolor: colors.grid, color: colors.muted, ...(props.options.xRange ? { range: props.options.xRange.map((ms) => toWallTime(ms)) } : {}) },
     yaxis: axis(props.options.axes?.left?.label),
     yaxis2: { ...axis(props.options.axes?.right?.label), overlaying: 'y', side: 'right', showgrid: false },
   };

@@ -97,6 +97,21 @@ that does not exist (spring) is shifted forward. Timestamps stored with a zone
 (`timestamptz`, ISO with offset) are used as they are. PostgreSQL sessions run
 with `TimeZone=UTC`.
 
+## Patient list: default view and pinned patients
+
+A data source can name the view opened for its patients and pin patients (e.g.
+the index cases of a study) on top of the patient list. `context` adds keys to
+the opened view's context (as URL query parameters, e.g. `?stay=37838`, which a
+table can preselect with `autoSelect`):
+
+```json
+"omop": { …, "defaultView": "Omop.Case",
+  "pinnedPatients": { "label": "Index cases", "entries": [
+    { "patientid": 2269665, "label": "Index case 37838", "description": "unit stay 37838", "context": { "stay": 37838 } } ] } }
+```
+
+The search box of the patient list also opens any patient by id.
+
 ## Typed context keys
 
 Context values (patient, case, study ids) are typed per data source and checked

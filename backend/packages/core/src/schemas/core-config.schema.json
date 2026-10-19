@@ -188,6 +188,35 @@
           "description": "Types of context keys in this data source (override the profile).",
           "type": "object",
           "additionalProperties": { "enum": ["integer", "string", "uid"] }
+        },
+        "defaultView": { "type": "string", "description": "view opened for a patient of this data source (default PatientOverview)" },
+        "pinnedPatients": {
+          "description": "Patients (or cases) shown on top of the patient list, e.g. index cases of a study.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entries"],
+          "properties": {
+            "label": { "type": "string" },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["patientid"],
+                "properties": {
+                  "patientid": { "type": ["string", "integer"] },
+                  "label": { "type": "string" },
+                  "description": { "type": "string" },
+                  "view": { "type": "string", "description": "view to open (default: the data source's defaultView)" },
+                  "context": {
+                    "description": "extra context keys for the opened view, e.g. { \"stay\": 37838 } to preselect a stay",
+                    "type": "object",
+                    "additionalProperties": { "type": ["string", "number", "boolean"] }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

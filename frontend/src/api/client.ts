@@ -17,6 +17,18 @@ export interface DataSource {
   profile: string;
   kind?: string;
   managedBy: 'file' | 'store';
+  /** view opened for a patient of this data source */
+  defaultView?: string;
+  /** patients / cases shown on top of the patient list */
+  pinnedPatients?: { label?: string; entries: PinnedPatient[] };
+}
+
+export interface PinnedPatient {
+  patientid: string | number;
+  label?: string;
+  description?: string;
+  view?: string;
+  context?: Record<string, string | number | boolean>;
 }
 
 export interface PatientListItem {

@@ -4,6 +4,18 @@
 import { library, type IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import {
   faArrowRightFromBracket,
+  faBackwardStep,
+  faForwardStep,
+  faChevronLeft,
+  faMagnifyingGlassPlus,
+  faMagnifyingGlassMinus,
+  faXmark,
+  faFileLines,
+  faNotesMedical,
+  faStar,
+  faCommentMedical,
+  faClipboardList,
+  faUserDoctor,
   faBedPulse,
   faBolt,
   faChartColumn,
@@ -61,6 +73,7 @@ import {
 import { faCalendar, faCircle } from '@fortawesome/free-regular-svg-icons';
 
 const ICONS: IconDefinition[] = [
+  faBackwardStep, faForwardStep, faChevronLeft, faMagnifyingGlassPlus, faMagnifyingGlassMinus, faXmark, faFileLines, faNotesMedical, faStar, faCommentMedical, faClipboardList, faUserDoctor,
   faArrowRightFromBracket, faBedPulse, faBolt, faCalendar, faChartColumn, faChartLine, faChevronRight, faCircle,
   faCircleCheck, faCircleExclamation, faCircleXmark, faClock, faClockRotateLeft, faCloudArrowUp, faCode, faCubes,
   faDatabase, faDroplet, faFileCode, faFilter, faFlask, faFloppyDisk, faFont, faGauge, faGear, faHashtag,

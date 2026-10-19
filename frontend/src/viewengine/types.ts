@@ -63,8 +63,13 @@ export interface ElementConfig {
   traces?: ItemBinding[];
   /** when to load: on view load (default) or on a user action */
   load?: 'onLoad' | 'onAction';
-  /** context key -> path in the selected entry, e.g. { caseid: "row.case_id" }; { context: "row" } adopts a produced context incl. its grant */
-  publish?: Record<string, string>;
+  /**
+   * context key -> path in the selected entry, e.g. { caseid: "row.case_id" }; { context: "row" } adopts a produced
+   * context incl. its grant; an object maps several columns into one key, e.g. { timerange: { from: "row.start", to: "row.end" } }
+   */
+  publish?: Record<string, string | Record<string, string>>;
+  /** tables: select a row when data arrives and nothing is selected yet */
+  autoSelect?: 'first' | { column: string; value: Bindable };
   /** element switches to another context type (e.g. a DICOM viewer on a pacs-study) */
   contextType?: string;
   visibleIf?: Bindable;
@@ -91,6 +96,8 @@ export interface ViewDocument {
   context: Record<string, ContextKeySpec>;
   /** reload the view configuration every n seconds (no push; docs/caching.md) */
   reloadSeconds?: number;
+  /** "view": the view navigates time itself (timenav element); the page hides its relative range buttons */
+  timeNavigation?: 'page' | 'view';
   body: ElementConfig;
 }
 

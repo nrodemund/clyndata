@@ -19,6 +19,10 @@ export interface ChartOptions {
   height?: number;
   legend?: boolean;
   axes?: { left?: { label?: string }; right?: { label?: string } };
+  /** fixed x range [from, to] in epoch ms (the context's time range), so stacked plots align */
+  xRange?: [number, number];
+  /** cursor sync group: plots with the same key share the crosshair (default "clyndata") */
+  sync?: string | false;
 }
 
 /** Theme colors from CSS variables (light / dark). */

@@ -12,6 +12,8 @@ export interface ViewScope {
   grant: Ref<string | null>;
   /** write a selection into the enclosing view's context (master-detail) */
   publish(values: Record<string, unknown>): void;
+  /** whether a key was published (selected) in this view, or exported to a parent that has it */
+  selected(key: string): boolean;
   /** load drafts (config mode preview) */
   preview: boolean;
   /** incremented to reload all items of the view */

@@ -4,6 +4,9 @@ import TabsElement from './TabsElement.vue';
 import LabelElement from './LabelElement.vue';
 import TableElement from './TableElement.vue';
 import PlotElement from './PlotElement.vue';
+import TimeNavElement from './TimeNavElement.vue';
+import SearchElement from './SearchElement.vue';
+import DocumentsElement from './DocumentsElement.vue';
 import { defineComponent, h, type PropType } from 'vue';
 import type { ElementConfig } from '../types';
 
@@ -21,4 +24,7 @@ export function registerBuiltinElements() {
   registerElement('label', LabelElement);
   registerElement('table', TableElement);
   registerElement('plot', PlotElement);
+  registerElement('timenav', TimeNavElement);
+  registerElement('search', SearchElement);
+  registerElement('documents', DocumentsElement);
 }

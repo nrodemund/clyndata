@@ -92,7 +92,8 @@ engine.
 | Group | Types (initial set) |
 | --- | --- |
 | Containers | `vbox`, `hbox`, `panel`, `tabs` / `tab` *(implemented)*; `grid`, `split` *(planned)* |
-| Content | `label`, `table`, `plot` *(implemented)*; `value`, `flowsheet`, `timeline`, `dicom-viewer` *(planned)* |
+| Content | `label`, `table`, `plot`, `documents` *(implemented)*; `value`, `flowsheet`, `timeline`, `dicom-viewer` *(planned)* |
+| Input | `search`, `timenav` *(implemented)* |
 | Navigation | `nav` (icon/link bar), `button` (actions such as opening a window) |
 | Composition | `view` (embeds another view by reference) |
 
@@ -158,8 +159,50 @@ PACS studies of the patient) become **derived grants**. See
    that reads it updates (master-detail). Items that produce contexts let the
    selection adopt the produced context including its derived grant
    (`"publish": { "context": "row" }`), which is how a DICOM viewer receives a
-   `pacs-study` context. Selections stop at the enclosing view instance.
+   `pacs-study` context. Selections stop at the enclosing view instance,
+   unless the view reference **exports** the key (`{ "type": "view", "ref":
+   "VitalsPlot", "export": ["timerange"] }`): then the embedded view publishes
+   it into the embedding view (e.g. a plot zoom sets the parent's time range).
+   A publish value can also be an object, which builds one context value from
+   several columns: `"publish": { "timebounds": { "from": "row.admitted", "to":
+   "row.discharged" } }`. Tables can select a row on their own once data
+   arrives (`"autoSelect": "first"` or `{ "column": "stay", "value":
+   "$context.stay" }`, falling back to the first row), and hide helper columns
+   (`"hide": ["concept_id"]`).
 5. **System keys** (`userid`) cannot be overridden.
+
+### Time navigation
+
+Views over retrospective data cannot use ranges relative to *now*. Such a view
+declares `"timeNavigation": "view"` (the patient page then hides its relative
+range buttons) and contains a `timenav` element:
+
+```json
+{ "type": "timenav", "bounds": "$context.timebounds", "margin": "6h", "defaultWindow": "24h",
+  "presets": ["30m", "1h", "2h", "6h", "24h", "3d"] }
+```
+
+- `bounds` (e.g. the stay a table row published) anchors the navigator. A new
+  bounds value opens `defaultWindow` from its start (at most the whole range);
+  `margin` lets the window go that far before / after it.
+- Window presets keep the start, *Whole stay* shows the bounds, ◀ ▶ step by
+  the window length, |◀ ▶| jump to start / end, zoom in / out halves or doubles
+  the window around its center, `from` / `to` take exact times (display time
+  zone), and the overview strip moves the window by click or drag.
+- The navigator publishes `timerange` (UTC ISO) into its view; plots set their
+  x axis to it (`options.fitData: true` shows the data extent instead), share
+  the crosshair, and a drag across a plot publishes the dragged period
+  (`options.zoom: false` turns that off).
+
+### Search and documents
+
+`search` publishes its text (debounced) under `key` (default `q`). Items get it
+through trace parameters: `{ "item": "NoteSearch", "params": { "query":
+"$context.q" } }`. `documents` shows the rows of a table item as documents
+(`title`, `date`, `text`, `meta` columns) and highlights spans from a
+`highlights` column (`[{ start?, text, label?, kind?, title? }]`, kind
+`present` / `absent` / `possible`) and the `highlightQuery` text. Long texts
+are collapsed around the first highlight.
 
 ### Loading data
 
