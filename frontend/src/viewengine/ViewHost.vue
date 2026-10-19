@@ -13,7 +13,10 @@ const props = defineProps<{
   /** context overrides from the embedding element or the page */
   context?: Record<string, unknown>;
   preview?: boolean;
+  /** keys this (embedded) view publishes into its parent's context instead of its own (view ref "export") */
+  exports?: string[];
 }>();
+const emit = defineEmits<{ loaded: [doc: ViewDocument] }>();
 
 const parent = useScope();
 const view = ref<ResolvedView | null>(null);
@@ -31,6 +34,7 @@ async function loadView() {
     if (json !== configJson) {
       configJson = json;
       view.value = doc;
+      emit('loaded', doc);
     }
     error.value = doc.abstract ? `View "${props.viewId}" is abstract (a template); open a view derived from it.` : null;
   } catch (e) {
@@ -82,7 +86,15 @@ provideScope({
   },
   grant,
   publish(values) {
-    selections.value = { ...selections.value, ...values };
+    // Exported keys go to the embedding view (e.g. a plot zoom sets the parent's timerange).
+    const up = Object.fromEntries(Object.entries(values).filter(([k]) => parent && props.exports?.includes(k)));
+    const own = Object.fromEntries(Object.entries(values).filter(([k]) => !(k in up)));
+    if (Object.keys(up).length) parent!.publish(up);
+    if (Object.keys(own).length) selections.value = { ...selections.value, ...own };
+  },
+  selected(key) {
+    if (key in selections.value) return true;
+    return Boolean(parent && props.exports?.includes(key) && parent.selected(key));
   },
   preview: Boolean(props.preview),
   reloadToken,
@@ -100,7 +112,7 @@ watch(
 );
 onUnmounted(() => clearInterval(timer));
 
-defineExpose({ reload: () => reloadToken.value++, context: () => toRaw(context.value) });
+defineExpose({ reload: () => reloadToken.value++, context: () => toRaw(context.value), view });
 const body = computed(() => view.value?.body as ElementConfig | undefined);
 </script>
 

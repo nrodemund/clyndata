@@ -47,6 +47,8 @@ export function createCoreService({ config, configDir, env, logger }) {
         profile: ds.profile,
         kind: connections[ds.connection]?.kind,
         managedBy: 'file',
+        ...(ds.defaultView ? { defaultView: ds.defaultView } : {}),
+        ...(ds.pinnedPatients ? { pinnedPatients: structuredClone(ds.pinnedPatients) } : {}),
       }));
     },
 

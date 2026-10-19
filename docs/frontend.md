@@ -55,7 +55,9 @@ Screens are **configured views**, not hard-coded pages. See [views.md](views.md)
 - `viewengine/useItems.ts`: loads the items (traces) of an element as one
   streamed batch and reloads when the context or grant changes.
 - Elements: `vbox`, `hbox`, `panel`, `tabs`, `label`, `table` (tables,
-  key/value, selections), `plot`.
+  key/value, selections, auto-select), `plot` (drag to zoom, shared
+  crosshair), `timenav` (time navigator), `search`, `documents` (notes with
+  highlights). See [views.md](views.md#time-navigation).
 - **Plot renderers** (chosen by the view, `body.renderer`): `uplot`
   (`charts/UPlotChart.vue`) and `plotly` (`charts/PlotlyChart.vue`, loaded on
   demand). Both get the same normalized series. Planned: window manager, view

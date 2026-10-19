@@ -72,3 +72,52 @@ export function toWallTime(ms: number, tz = displayTimeZone.value): string {
 
 /** True for strings that look like UTC ISO instants from the backend. */
 export const isIsoInstant = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/.test(v);
+
+/** Inverse of toWallTime: a wall-clock "YYYY-MM-DDTHH:mm" (datetime-local) in `tz` → epoch ms. */
+export function fromWallTime(wall: string, tz = displayTimeZone.value): number {
+  const m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d))?/.exec(wall);
+  if (!m) return NaN;
+  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  // Offset of tz at that moment; a second pass handles the DST edge.
+  let ms = asUtc;
+  for (let i = 0; i < 2; i++) {
+    const p = parts(ms, tz);
+    const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    ms = ms + (asUtc - shown);
+  }
+  return ms;
+}
+
+/** Value for <input type="datetime-local"> in `tz`. */
+export function toInputValue(ms: number, tz = displayTimeZone.value): string {
+  const p = parts(ms, tz);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+const UNIT_MS: Record<string, number> = { s: 1e3, m: 60e3, h: 3600e3, d: 86400e3, w: 7 * 86400e3 };
+
+/** "15m", "24h", "3d" → ms (NaN if invalid). */
+export function parseDuration(d: string): number {
+  const m = /^(\d+(?:\.\d+)?)([smhdw])$/.exec(d);
+  return m ? Number(m[1]) * UNIT_MS[m[2]] : NaN;
+}
+
+/** Relative ("-24h", "now") or absolute ISO time → epoch ms (relative to `now`). */
+export function resolveInstant(t: unknown, now = Date.now()): number {
+  if (t === 'now') return now;
+  if (typeof t !== 'string') return NaN;
+  const m = /^([+-])(\d+)([smhdw])$/.exec(t);
+  if (m) return now + (m[1] === '-' ? -1 : 1) * Number(m[2]) * UNIT_MS[m[3]];
+  return Date.parse(t);
+}
+
+/** "3 d 4 h", "45 min" */
+export function formatDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '–';
+  const min = Math.round(ms / 60e3);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 48) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
+}

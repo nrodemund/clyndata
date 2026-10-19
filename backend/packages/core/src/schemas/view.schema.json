@@ -25,6 +25,10 @@
       }
     },
     "reloadSeconds": { "type": "integer", "minimum": 5 },
+    "timeNavigation": {
+      "enum": ["page", "view"],
+      "description": "\"view\": the view navigates time itself (e.g. with a timenav element); the patient page hides its relative range buttons"
+    },
     "body": { "$ref": "#/$defs/element" }
   },
   "$defs": {
@@ -51,7 +55,23 @@
           }
         },
         "context": { "type": "object" },
-        "publish": { "type": "object", "additionalProperties": { "type": "string" } },
+        "publish": {
+          "type": "object",
+          "description": "context key -> \"row.<column>\" or a literal, or an object of those (e.g. a timerange { from, to })",
+          "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "object", "additionalProperties": { "type": "string" } }] }
+        },
+        "autoSelect": {
+          "description": "tables: select a row when the data arrives and nothing is selected yet: \"first\", or { column, value } (value may be a $context reference; falls back to the first row)",
+          "anyOf": [
+            { "const": "first" },
+            { "type": "object", "additionalProperties": false, "required": ["column", "value"], "properties": { "column": { "type": "string" }, "value": {} } }
+          ]
+        },
+        "export": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "view references: context keys the embedded view may publish into this view (e.g. timerange from a plot zoom)"
+        },
         "load": { "enum": ["onLoad", "onAction"] },
         "ref": { "type": "string" },
         "version": { "type": "integer", "minimum": 1 }

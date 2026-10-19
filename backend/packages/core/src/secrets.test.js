@@ -39,3 +39,18 @@ test('access levels are ordered', () => {
   assert.equal(normalLevel('superadmin'), 'contributor');
   assert.equal(normalLevel('viewer'), 'viewer');
 });
+
+test('data sources list their default view and pinned patients', () => {
+  const pinnedPatients = { label: 'Index cases', entries: [{ patientid: 7, label: 'Case 1', context: { stay: 42 } }] };
+  const core = createCoreService({
+    configDir: '.',
+    env: {},
+    config: {
+      connections: { db: { kind: 'sql' } },
+      dataSources: { icu: { connection: 'db', profile: 'omop-cdm-5.4', defaultView: 'IcuOverview', pinnedPatients } },
+    },
+  });
+  assert.deepEqual(core.listDataSources(), [
+    { id: 'icu', label: 'icu', profile: 'omop-cdm-5.4', kind: 'sql', managedBy: 'file', defaultView: 'IcuOverview', pinnedPatients },
+  ]);
+});

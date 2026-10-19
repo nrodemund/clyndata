@@ -30,3 +30,43 @@ test('example items and views are valid', () => {
   }
   assert.ok(validate(SCHEMAS.item, { id: 'x', colour: 'red' }).some((e) => e.path === 'colour'));
 });
+
+test('views: time navigation, object publish, autoSelect and export', () => {
+  const view = {
+    id: 'StayOverview',
+    contextType: 'patient',
+    timeNavigation: 'view',
+    body: {
+      type: 'vbox',
+      children: [
+        { type: 'timenav', bounds: '$context.timebounds', defaultWindow: '24h' },
+        {
+          type: 'table',
+          traces: [{ item: 'Stays' }],
+          autoSelect: { column: 'stay', value: '$context.stay' },
+          publish: { timebounds: { from: 'row.admitted', to: 'row.discharged' }, stay: 'row.stay' },
+        },
+        { type: 'view', ref: 'VitalsPlot', export: ['timerange'] },
+      ],
+    },
+  };
+  assert.deepEqual(validate(SCHEMAS.view, view), []);
+  assert.notDeepEqual(validate(SCHEMAS.view, { ...view, timeNavigation: 'later' }), []);
+  assert.notDeepEqual(validate(SCHEMAS.view, { ...view, body: { type: 'table', autoSelect: 'last' } }), []);
+});
+
+test('core config: default view and pinned patients per data source', () => {
+  const config = {
+    connections: { db: { kind: 'sql', dialect: 'sqlite', file: 'x.sqlite' } },
+    dataSources: {
+      icu: {
+        connection: 'db',
+        defaultView: 'IcuOverview',
+        pinnedPatients: { label: 'Index cases', entries: [{ patientid: 7, label: 'Case 1', context: { stay: 42 } }] },
+      },
+    },
+  };
+  assert.deepEqual(validate(SCHEMAS.coreConfig, config), []);
+  config.dataSources.icu.pinnedPatients.entries.push(/** @type {any} */ ({ label: 'no id' }));
+  assert.notDeepEqual(validate(SCHEMAS.coreConfig, config), []);
+});

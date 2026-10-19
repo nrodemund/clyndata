@@ -7,6 +7,8 @@ import { themeColors, withAlpha, type ChartOptions, type ChartSeries } from './t
 
 /** GenericPlotView renderer: uPlot (fast canvas, large time series). */
 const props = defineProps<{ series: ChartSeries[]; options: ChartOptions; width: number }>();
+/** zoom: the user dragged across the plot; [from, to] in epoch ms */
+const emit = defineEmits<{ zoom: [range: [number, number]] }>();
 const el = ref<HTMLElement | null>(null);
 let plot: uPlot | null = null;
 
@@ -59,8 +61,29 @@ function build() {
     title: props.options.title,
     tzDate: (ts) => uPlot.tzDate(new Date(ts * 1e3), tz),
     legend: { show: props.options.legend !== false },
-    cursor: { drag: { x: true, y: false } },
-    scales: { x: { time: true }, y: {}, ...(hasRight ? { y2: {} } : {}) },
+    cursor: {
+      drag: { x: true, y: false, setScale: false },
+      ...(props.options.sync === false ? {} : { sync: { key: props.options.sync ?? 'clyndata' } }),
+    },
+    scales: {
+      x: props.options.xRange
+        ? { time: true, range: () => [props.options.xRange![0] / 1000, props.options.xRange![1] / 1000] }
+        : { time: true },
+      y: {},
+      ...(hasRight ? { y2: {} } : {}),
+    },
+    hooks: {
+      // Drag to zoom: report the selected period (the view decides what to do with it).
+      setSelect: [
+        (u) => {
+          if (u.select.width < 4) return;
+          const a = u.posToVal(u.select.left, 'x');
+          const z = u.posToVal(u.select.left + u.select.width, 'x');
+          u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+          if (z > a) emit('zoom', [Math.round(a * 1000), Math.round(z * 1000)]);
+        },
+      ],
+    },
     axes: [
       { stroke: colors.muted, grid: { stroke: colors.grid, width: 1 }, ticks: { stroke: colors.grid }, font, values: TIME_VALUES, size: 52 },
       { ...axis(props.options.axes?.left?.label), scale: 'y' },

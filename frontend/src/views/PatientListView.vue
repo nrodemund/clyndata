@@ -41,7 +41,24 @@ const filtered = computed(() => {
   const q = search.value.trim().toLowerCase();
   return q ? patients.value.filter((p) => String(p.id).includes(q) || String(p.birth_year ?? '').includes(q)) : patients.value;
 });
-const label = computed(() => dataSources.value.find((d) => d.id === dataSource.value)?.label ?? dataSource.value);
+const current = computed(() => dataSources.value.find((d) => d.id === dataSource.value));
+const label = computed(() => current.value?.label ?? dataSource.value);
+/** Pinned patients / index cases of the data source (dataSources.<id>.pinnedPatients). */
+const pinned = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  const entries = current.value?.pinnedPatients?.entries ?? [];
+  return q ? entries.filter((e) => [e.patientid, e.label, e.description, ...Object.values(e.context ?? {})].some((v) => String(v ?? '').toLowerCase().includes(q))) : entries;
+});
+const pinnedTo = (e: { patientid: string | number; view?: string; context?: Record<string, string | number | boolean> }) => ({
+  name: 'patient',
+  params: { dataSource: dataSource.value, patientId: String(e.patientid) },
+  query: { ...Object.fromEntries(Object.entries(e.context ?? {}).map(([k, v]) => [k, String(v)])), ...(e.view ? { view: e.view } : {}) },
+});
+/** A numeric search that is not in the (first page of the) list can still be opened directly. */
+const openId = computed(() => {
+  const q = search.value.trim();
+  return /^\d+$/.test(q) && !filtered.value.some((p) => String(p.id) === q) ? q : null;
+});
 </script>
 
 <template>
@@ -55,7 +72,7 @@ const label = computed(() => dataSources.value.find((d) => d.id === dataSource.v
       <div class="tools">
         <label class="search">
           <FaIcon icon="magnifying-glass" class="muted" />
-          <input v-model="search" type="search" placeholder="Search patient id, birth year…" aria-label="Search patients" />
+          <input v-model="search" type="search" placeholder="Search or open a patient id…" aria-label="Search patients" />
         </label>
         <label v-if="dataSources.length > 1" class="ds">
           <FaIcon icon="database" class="muted" />
@@ -69,6 +86,27 @@ const label = computed(() => dataSources.value.find((d) => d.id === dataSource.v
 
     <div v-if="error" class="card notice danger"><FaIcon icon="triangle-exclamation" /> {{ error }}</div>
 
+    <template v-if="pinned.length">
+      <h2 class="section"><FaIcon icon="star" /> {{ current?.pinnedPatients?.label ?? 'Pinned patients' }}</h2>
+      <div class="grid pinned">
+        <RouterLink v-for="e in pinned" :key="`${e.patientid}:${JSON.stringify(e.context ?? {})}`" :to="pinnedTo(e)" class="card hover patient">
+          <span class="avatar pin"><FaIcon icon="bed-pulse" /></span>
+          <span class="info">
+            <strong>{{ e.label ?? `Patient ${e.patientid}` }}</strong>
+            <span class="muted">{{ e.description ?? `patient ${e.patientid}` }}</span>
+          </span>
+          <FaIcon icon="chevron-right" class="chev" />
+        </RouterLink>
+      </div>
+      <h2 class="section"><FaIcon icon="users" /> All patients</h2>
+    </template>
+
+    <RouterLink v-if="openId" :to="{ name: 'patient', params: { dataSource, patientId: openId } }" class="card hover patient open-id">
+      <span class="avatar"><FaIcon icon="magnifying-glass" /></span>
+      <span class="info"><strong>Open patient {{ openId }}</strong><span class="muted">by id, in {{ label }}</span></span>
+      <FaIcon icon="chevron-right" class="chev" />
+    </RouterLink>
+
     <div v-if="loading" class="grid">
       <div v-for="i in 8" :key="i" class="card patient"><span class="skeleton avatar-sk" /><span class="skeleton line" /><span class="skeleton line short" /></div>
     </div>
@@ -77,7 +115,7 @@ const label = computed(() => dataSources.value.find((d) => d.id === dataSource.v
       <strong>No data source configured</strong>
       <span>Add a connection and a data source to the core config file (<code>connections</code>, <code>dataSources</code>).</span>
     </div>
-    <div v-else-if="!filtered.length" class="card empty-state">
+    <div v-else-if="!filtered.length && !openId && !pinned.length" class="card empty-state">
       <span class="icon-badge"><FaIcon icon="magnifying-glass" /></span>
       <strong>No patients found</strong>
     </div>
@@ -117,6 +155,10 @@ h1 { margin: 0; font-size: 1.6rem; }
 .info .muted { font-size: 0.85rem; display: flex; gap: 0.35rem; align-items: center; }
 .chev { color: var(--cd-muted); transition: transform 0.2s var(--cd-ease), color 0.2s; }
 .patient:hover .chev { transform: translateX(3px); color: var(--cd-accent); }
+.section { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; color: var(--cd-muted); font-weight: 600; margin: 0.4rem 0 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.grid.pinned { margin-bottom: 1.4rem; }
+.avatar.pin { background: var(--cd-grad); color: #fff; }
+.open-id { margin-bottom: 0.85rem; max-width: 420px; }
 .avatar-sk { width: 2.6rem; height: 2.6rem; border-radius: 12px; flex: none; }
 .line { flex: 1; height: 0.9rem; }
 .line.short { flex: 0 0 25%; }
