@@ -13,7 +13,11 @@ const cli = (...args) => execFileSync(process.execPath, ['--no-warnings', 'backe
 
 const config = JSON.parse(readFileSync(join(project, 'clyndata.json'), 'utf8'));
 const views = new Set(Object.values(config.dataSources ?? {}).map((ds) => ds.defaultView ?? 'PatientOverview'));
-for (const ds of Object.values(config.dataSources ?? {})) for (const p of ds.pinnedPatients ?? []) if (p.view) views.add(p.view);
+for (const ds of Object.values(config.dataSources ?? {})) {
+  const pinned = ds.pinnedPatients;
+  const entries = Array.isArray(pinned) ? pinned : Array.isArray(pinned?.entries) ? pinned.entries : [];
+  for (const p of entries) if (p?.view) views.add(p.view);
+}
 
 const exported = mkdtempSync(join(tmpdir(), 'clyndata-export-'));
 cli('export', '--out', exported);
