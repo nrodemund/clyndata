@@ -1,0 +1,47 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "BodyWeight",
+  "category": "patient",
+  "label": "Body weight",
+  "description": "Latest body weight (kg) of the granted patient before the end of the context time range, e.g. for doses per kg.",
+  "datatype": "irregular-time-series",
+  "contextType": "patient",
+  "metadata": {
+    "requiredContext": [
+      "patientid",
+      "timerange"
+    ]
+  },
+  "params": {
+    "conceptId": {
+      "type": "integer",
+      "value": 3025315,
+      "description": "OMOP measurement_concept_id of the body weight (kg)"
+    }
+  },
+  "read": {
+    "kind": "sql",
+    "sql": "SELECT value_as_number AS value, measurement_datetime AS time FROM {{cdm}}.measurement WHERE person_id = :patientid AND measurement_concept_id = :conceptId AND measurement_datetime < :to AND value_as_number > 0 ORDER BY measurement_datetime DESC LIMIT 1",
+    "bind": {
+      "patientid": "$context.patientid",
+      "conceptId": "$params.conceptId",
+      "to": "$context.timerange.to"
+    },
+    "result": {
+      "t": "time",
+      "v": "value"
+    }
+  },
+  "filters": [
+    {
+      "min": 0.3,
+      "max": 400
+    }
+  ],
+  "display": {
+    "unit": "kg"
+  },
+  "cache": {
+    "ttlSeconds": 300
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/view.schema.json",
+  "id": "MedicationChart",
+  "label": "Medication",
+  "description": "Drug exposures as a Gantt chart: infusions with dose/h, dose/kg/h and ml/h, boli as symbols, combined fluid input on top.",
+  "contextType": "patient",
+  "context": {
+    "dataSource": {
+      "type": "string",
+      "required": true
+    },
+    "patientid": {
+      "type": "id",
+      "required": true
+    },
+    "timerange": {
+      "type": "timerange",
+      "default": {
+        "from": "-24h",
+        "to": "now"
+      }
+    }
+  },
+  "reloadSeconds": 60,
+  "body": {
+    "type": "medication",
+    "title": "Medication",
+    "icon": "pills",
+    "load": "onLoad",
+    "options": {
+      "bolusMaxSeconds": 60,
+      "fluidTotal": true
+    },
+    "traces": [
+      {
+        "key": "drugs",
+        "item": "DrugExposures"
+      },
+      {
+        "key": "weight",
+        "item": "BodyWeight"
+      }
+    ]
+  }
+}

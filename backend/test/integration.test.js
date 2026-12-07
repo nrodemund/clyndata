@@ -141,6 +141,27 @@ for (const backend of PG ? ['sqlite', 'postgres'] : ['sqlite']) {
     assert.ok(r.stays.data.rows[0][1].endsWith('Z'), 'table time columns normalized');
     assert.equal(r.abstract.error.code, 'abstract_item');
 
+    // --- medication: readable drug exposures and the latest body weight ---
+    r = await app.query(grant.id, ctx, [
+      { key: 'drugs', item: 'DrugExposures' },
+      { key: 'weight', item: 'BodyWeight' },
+    ]);
+    assert.ok(r.drugs.ok, JSON.stringify(r.drugs.error));
+    const col = (name) => r.drugs.data.columns.indexOf(name);
+    const rows = r.drugs.data.rows;
+    const norepi = rows.find((row) => row[col('ingredient')] === 'norepinephrine');
+    const ringer = rows.find((row) => row[col('drug')].startsWith('Ringer'));
+    assert.ok(norepi && ringer, 'drug and fluid rows in the window');
+    assert.ok(norepi[col('start_time')].endsWith('Z') && norepi[col('end_time')].endsWith('Z'));
+    assert.equal(norepi[col('dose_unit')], 'mg');
+    // 0.1 mg/ml: dose = 0.1 × infused ml
+    assert.ok(Math.abs(Number(norepi[col('dose')]) - 0.1 * Number(norepi[col('volume_ml')])) < 1e-6);
+    assert.equal(ringer[col('dose_unit')], 'mL', 'drugs without drug_strength use dose_unit_source_value');
+    assert.equal(Number(ringer[col('volume_ml')]), Number(ringer[col('dose')]));
+    assert.ok(rows.every((row) => Date.parse(row[col('start_time')]) < Date.parse(window6h.to)));
+    assert.equal(r.weight.data.length, 1);
+    assert.ok(r.weight.data[0][1] > 40 && r.weight.data[0][1] < 120);
+
     // cache: identical request is served from the cache
     r = await app.query(grant.id, ctx, [{ key: 'sys', item: 'RR_Art_Syst' }]);
     assert.equal(r.sys.cached, true);

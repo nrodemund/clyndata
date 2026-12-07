@@ -57,6 +57,8 @@ import {
   faSliders,
   faSpinner,
   faStethoscope,
+  faSyringe,
+  faWeightScale,
   faTable,
   faTableList,
   faTemperatureHalf,
@@ -78,7 +80,7 @@ const ICONS: IconDefinition[] = [
   faCircleCheck, faCircleExclamation, faCircleXmark, faClock, faClockRotateLeft, faCloudArrowUp, faCode, faCubes,
   faDatabase, faDroplet, faFileCode, faFilter, faFlask, faFloppyDisk, faFont, faGauge, faGear, faHashtag,
   faHeartPulse, faHospital, faHospitalUser, faIdCard, faLayerGroup, faLock, faLockOpen, faLungs, faMagnifyingGlass,
-  faPills, faPlay, faPlus, faRotateRight, faServer, faShieldHalved, faSliders, faSpinner, faStethoscope, faTable,
+  faPills, faPlay, faPlus, faRotateRight, faServer, faShieldHalved, faSliders, faSpinner, faStethoscope, faSyringe, faWeightScale, faTable,
   faTableList, faTemperatureHalf, faToggleOn, faTrashCan, faTriangleExclamation, faUser, faUserShield, faUsers,
   faVial, faWaveSquare, faXRay,
 ];

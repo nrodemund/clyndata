@@ -37,6 +37,7 @@ export const CONCEPTS = {
   spo2: 40762499,
   respRate: 3024171,
   urine: 3014315,
+  weight: 3025315, // body weight in kg (dose per kg)
   icuVisit: 32037,
   male: 8507,
   female: 8532,
@@ -51,10 +52,46 @@ const CONCEPT_ROWS = [
   [CONCEPTS.spo2, 'Oxygen saturation', 'Measurement', 'LOINC', '59408-5'],
   [CONCEPTS.respRate, 'Respiratory rate', 'Measurement', 'LOINC', '9279-1'],
   [CONCEPTS.urine, 'Urine output', 'Measurement', 'LOINC', '9187-6'],
+  [CONCEPTS.weight, 'Body weight', 'Measurement', 'LOINC', '29463-7'],
   [CONCEPTS.icuVisit, 'Intensive Care', 'Visit', 'CMS Place of Service', 'ICU'],
   [CONCEPTS.male, 'MALE', 'Gender', 'Gender', 'M'],
   [CONCEPTS.female, 'FEMALE', 'Gender', 'Gender', 'F'],
 ];
+
+/**
+ * Drugs, the OMOP way: clinical drug concepts (RxNorm-like names), their
+ * ingredients and strengths (drug_strength), units as UCUM concept codes.
+ * Ringer's lactate has no drug_strength row (quantity + dose_unit_source_value),
+ * as is common for local fluids. Ids >= 2 000 000 000 are local concepts.
+ */
+const UNITS = { mg: [8576, 'milligram', 'mg'], ug: [9655, 'microgram', 'ug'], ml: [8587, 'milliliter', 'mL'], iu: [8718, 'international unit', '[iU]'], kg: [9529, 'kilogram', 'kg'] };
+const IV = 4171047;
+export const DRUGS = {
+  norepinephrine: { id: 2000000001, name: 'norepinephrine 0.1 MG/ML Injectable Solution', ingredient: [1321341, 'norepinephrine'], num: [0.1, 'mg'] },
+  propofol: { id: 2000000002, name: 'propofol 20 MG/ML Injectable Suspension', ingredient: [753626, 'propofol'], num: [20, 'mg'] },
+  fentanyl: { id: 2000000003, name: 'fentanyl 0.05 MG/ML Injectable Solution', ingredient: [1154029, 'fentanyl'], num: [0.05, 'mg'] },
+  heparin: { id: 2000000004, name: 'heparin sodium, porcine 1000 UNT/ML Injectable Solution', ingredient: [1367571, 'heparin'], num: [1000, 'iu'] },
+  furosemide: { id: 2000000005, name: 'furosemide 10 MG/ML Injectable Solution', ingredient: [956874, 'furosemide'], num: [10, 'mg'] },
+  paracetamol: { id: 2000000006, name: 'acetaminophen 10 MG/ML Injectable Solution', ingredient: [1125315, 'acetaminophen'], num: [10, 'mg'] },
+  nacl: { id: 2000000007, name: 'sodium chloride 9 MG/ML Injectable Solution', ingredient: [967823, 'sodium chloride'], num: [9, 'mg'] },
+  ringer: { id: 2000000008, name: "Ringer's lactate solution for infusion" },
+};
+
+function drugConceptRows() {
+  const rows = [[IV, 'Intravenous', 'Route', 'SNOMED', '47625008']];
+  for (const [id, name, code] of Object.values(UNITS)) rows.push([id, name, 'Unit', 'UCUM', code]);
+  for (const d of Object.values(DRUGS)) {
+    rows.push([d.id, d.name, 'Drug', 'RxNorm Extension', `OMOP${d.id}`]);
+    if (d.ingredient) rows.push([d.ingredient[0], d.ingredient[1], 'Drug', 'RxNorm', String(d.ingredient[0])]);
+  }
+  return rows;
+}
+
+function drugStrengthRows() {
+  return Object.values(DRUGS)
+    .filter((d) => d.ingredient)
+    .map((d) => [d.id, d.ingredient[0], null, null, d.num[0], UNITS[d.num[1]][0], null, UNITS.ml[0]]);
+}
 
 /** mulberry32 PRNG */
 function prng(seed) {
@@ -77,7 +114,9 @@ export function generate({ patients = 20, days = 5, seed = 42, now = Date.now(),
   const person = [];
   const visit = [];
   const measurement = [];
+  const drugExposure = [];
   let mid = 1;
+  let did = 1;
 
   for (let p = 1; p <= patients; p++) {
     const male = rnd() < 0.55;
@@ -93,6 +132,10 @@ export function generate({ patients = 20, days = 5, seed = 42, now = Date.now(),
     const base = { hr: 70 + 25 * rnd(), sys: 110 + 30 * rnd(), temp: 98.2 + rnd(), spo2: 96 + 3 * rnd(), rr: 13 + 6 * rnd() };
     const episode = stayStart + rnd() * (stayEnd - stayStart);
     const add = (concept, t, value, unit) => measurement.push([mid++, p, concept, local(t), Math.round(value * 10) / 10, unit, p]);
+
+    const weight = Math.round(male ? 70 + 35 * rnd() : 52 + 30 * rnd());
+    add(CONCEPTS.weight, stayStart - 30 * 60e3, weight, UNITS.kg[0]);
+    addDrugs({ p, stayStart, stayEnd, episode, weight, rnd, local, push: (row) => drugExposure.push([did++, ...row]) });
 
     for (let t = stayStart; t <= stayEnd; t += 5 * 60e3) {
       const phase = (t - stayStart) / (24 * hour);
@@ -114,7 +157,58 @@ export function generate({ patients = 20, days = 5, seed = 42, now = Date.now(),
       if (rnd() < 0.0005) add(CONCEPTS.sysBp, t + 60e3, 999, 8876); // artifact: filtered by items
     }
   }
-  return { person, visit, measurement, concept: CONCEPT_ROWS };
+  return { person, visit, measurement, drugExposure, drugStrength: drugStrengthRows(), concept: [...CONCEPT_ROWS, ...drugConceptRows()] };
+}
+
+/**
+ * Continuous infusions as consecutive exposures with rate changes (one row per
+ * constant rate, quantity = infused ml), short infusions and boli (start = end).
+ */
+function addDrugs({ p, stayStart, stayEnd, episode, weight, rnd, local, push }) {
+  const hour = 3600e3;
+  const sickAt = (t) => Math.exp(-(((t - episode) / (6 * hour)) ** 2));
+  /** @param {string | null} [unit] dose_unit_source_value */
+  const exposure = (drug, from, to, ml, unit = null) =>
+    push([p, drug.id, local(from), local(to), Math.round(ml * 100) / 100, IV, drug.name, p, unit]);
+  // Rate segments: rateAt(t) in ml/h, rounded to `step`; a new row whenever the rate changes or every `maxHours`.
+  /** @type {(drug: any, from: number, to: number, rateAt: (t: number) => number, o?: { minutes?: number, step?: number, maxHours?: number, unit?: string | null }) => void} */
+  const infusion = (drug, from, to, rateAt, { minutes = 60, step = 1, maxHours = 12, unit = null } = {}) => {
+    let segStart = from;
+    let rate = Math.max(step, Math.round(rateAt(from) / step) * step);
+    for (let t = from + minutes * 60e3; ; t += minutes * 60e3) {
+      const done = t >= to;
+      const end = Math.min(t, to);
+      const next = Math.max(step, Math.round(rateAt(end) / step) * step);
+      if (done || next !== rate || end - segStart >= maxHours * hour) {
+        exposure(drug, segStart, end, (rate * (end - segStart)) / hour, unit);
+        segStart = end;
+        rate = next;
+      }
+      if (done) break;
+    }
+  };
+  // Carrier and maintenance fluids for the whole stay.
+  infusion(DRUGS.nacl, stayStart, stayEnd, () => 10, { maxHours: 24 });
+  infusion(DRUGS.ringer, stayStart, stayEnd, (t) => (sickAt(t) > 0.4 ? 120 : 60 + 40 * rnd()), { minutes: 120, step: 20, unit: 'mL' });
+  // Norepinephrine titrated around the deterioration episode (0.05–0.3 µg/kg/min).
+  if (rnd() < 0.75) {
+    const from = Math.max(stayStart, episode - 3 * hour);
+    const to = Math.min(stayEnd, episode + 9 * hour);
+    const mlPerH = (ugKgMin) => (ugKgMin * weight * 60) / 100; // 0.1 mg/ml = 100 µg/ml
+    if (to > from) infusion(DRUGS.norepinephrine, from, to, (t) => mlPerH(0.04 + 0.25 * sickAt(t)), { minutes: 30, step: 0.5 });
+  }
+  // Sedation: propofol + fentanyl for part of the stay.
+  if (rnd() < 0.6) {
+    const from = stayStart + rnd() * 6 * hour;
+    const to = Math.min(stayEnd, from + (24 + rnd() * 48) * hour);
+    infusion(DRUGS.propofol, from, to, () => (weight * (1.5 + 1.5 * rnd())) / 20, { minutes: 180, step: 1 });
+    infusion(DRUGS.fentanyl, from, to, () => 1 + Math.round(rnd() * 4) / 2, { minutes: 240, step: 0.5 });
+  }
+  if (rnd() < 0.6) infusion(DRUGS.heparin, stayStart + 2 * hour, stayEnd, () => 1 + rnd(), { minutes: 360, step: 0.2, maxHours: 24 });
+  // Short infusions (15 min) and boli (start = end).
+  for (let t = stayStart + 2 * hour; t < stayEnd; t += 6 * hour) exposure(DRUGS.paracetamol, t, t + 15 * 60e3, 100);
+  for (let t = stayStart + (4 + rnd() * 8) * hour; t < stayEnd; t += (10 + rnd() * 14) * hour) exposure(DRUGS.furosemide, t, t, 2 + 2 * Math.round(rnd()));
+  if (episode > stayStart && episode < stayEnd) exposure(DRUGS.ringer, episode - hour, episode - hour + 30 * 60e3, 500, 'mL');
 }
 
 const DDL = (s) => [
@@ -123,6 +217,9 @@ const DDL = (s) => [
   `CREATE TABLE ${s}visit_occurrence (visit_occurrence_id INTEGER PRIMARY KEY, person_id INTEGER, visit_concept_id INTEGER, visit_start_datetime TIMESTAMP, visit_end_datetime TIMESTAMP)`,
   `CREATE TABLE ${s}measurement (measurement_id INTEGER PRIMARY KEY, person_id INTEGER, measurement_concept_id INTEGER, measurement_datetime TIMESTAMP, value_as_number REAL, unit_concept_id INTEGER, visit_occurrence_id INTEGER)`,
   `CREATE INDEX measurement_lookup ON ${s}measurement (person_id, measurement_concept_id, measurement_datetime)`,
+  `CREATE TABLE ${s}drug_exposure (drug_exposure_id INTEGER PRIMARY KEY, person_id INTEGER, drug_concept_id INTEGER, drug_exposure_start_datetime TIMESTAMP, drug_exposure_end_datetime TIMESTAMP, quantity REAL, route_concept_id INTEGER, drug_source_value VARCHAR(255), visit_occurrence_id INTEGER, dose_unit_source_value VARCHAR(50))`,
+  `CREATE INDEX drug_exposure_lookup ON ${s}drug_exposure (person_id, drug_exposure_start_datetime)`,
+  `CREATE TABLE ${s}drug_strength (drug_concept_id INTEGER, ingredient_concept_id INTEGER, amount_value REAL, amount_unit_concept_id INTEGER, numerator_value REAL, numerator_unit_concept_id INTEGER, denominator_value REAL, denominator_unit_concept_id INTEGER)`,
 ];
 
 const TABLES = {
@@ -130,8 +227,19 @@ const TABLES = {
   person: 'person_id, gender_concept_id, year_of_birth, person_source_value',
   visit: 'visit_occurrence_id, person_id, visit_concept_id, visit_start_datetime, visit_end_datetime',
   measurement: 'measurement_id, person_id, measurement_concept_id, measurement_datetime, value_as_number, unit_concept_id, visit_occurrence_id',
+  drugExposure:
+    'drug_exposure_id, person_id, drug_concept_id, drug_exposure_start_datetime, drug_exposure_end_datetime, quantity, route_concept_id, drug_source_value, visit_occurrence_id, dose_unit_source_value',
+  drugStrength:
+    'drug_concept_id, ingredient_concept_id, amount_value, amount_unit_concept_id, numerator_value, numerator_unit_concept_id, denominator_value, denominator_unit_concept_id',
 };
-const TABLE_NAME = { concept: 'concept', person: 'person', visit: 'visit_occurrence', measurement: 'measurement' };
+const TABLE_NAME = {
+  concept: 'concept',
+  person: 'person',
+  visit: 'visit_occurrence',
+  measurement: 'measurement',
+  drugExposure: 'drug_exposure',
+  drugStrength: 'drug_strength',
+};
 
 export async function writeSqlite(file, data) {
   const { DatabaseSync } = await import('node:sqlite');
@@ -184,7 +292,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   else await writeSqlite(args.out, data);
   if (!args.quiet) {
     console.log(
-      `demo dataset: ${data.person.length} patients, ${data.measurement.length} measurements, times as local ${opts.timezone} → ${args.pg ? `${args.pg} (schema ${args.schema})` : resolve(args.out)}`,
+      `demo dataset: ${data.person.length} patients, ${data.measurement.length} measurements, ${data.drugExposure.length} drug exposures, times as local ${opts.timezone} → ${args.pg ? `${args.pg} (schema ${args.schema})` : resolve(args.out)}`,
     );
   }
 }

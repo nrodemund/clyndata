@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../backend/packages/core/src/schemas/item.schema.json",
+  "id": "DrugExposures",
+  "category": "medication",
+  "label": "Drug exposures",
+  "description": "OMOP drug_exposure rows of the granted patient that overlap the context time range, made readable: drug and ingredient names, route, dose in the ingredient's unit (from drug_strength) and infused volume. One row per constant-rate exposure; the medication element turns them into rates. Assumes quantity is given in ml for liquid drugs (drug_strength with a ml denominator); drugs without drug_strength use quantity and dose_unit_source_value.",
+  "datatype": "table",
+  "contextType": "patient",
+  "metadata": {
+    "requiredContext": [
+      "patientid",
+      "timerange"
+    ],
+    "columns": {
+      "id": "drug_exposure_id",
+      "drug": "clinical drug name (concept_name, or drug_source_value)",
+      "ingredient": "ingredient name (drug_strength → concept), null for drugs without strength",
+      "route": "route name",
+      "start_time": "start (UTC)",
+      "end_time": "end (UTC), null or equal to start for boli",
+      "dose": "total dose of the exposure in dose_unit",
+      "dose_unit": "UCUM code of the dose (mg, ug, [iU], mL, ...)",
+      "volume_ml": "infused volume in ml, null if unknown"
+    }
+  },
+  "read": {
+    "kind": "sql",
+    "sql": "SELECT de.drug_exposure_id AS id, COALESCE(dc.concept_name, de.drug_source_value) AS drug, ic.concept_name AS ingredient, rc.concept_name AS route, de.drug_exposure_start_datetime AS start_time, de.drug_exposure_end_datetime AS end_time, CASE WHEN ds.amount_value IS NOT NULL THEN ds.amount_value * de.quantity WHEN ds.numerator_value IS NOT NULL THEN ds.numerator_value * de.quantity / COALESCE(ds.denominator_value, 1) ELSE de.quantity END AS dose, COALESCE(au.concept_code, nu.concept_code, de.dose_unit_source_value) AS dose_unit, CASE WHEN du.concept_code IN ('mL', 'ml') OR (ds.drug_concept_id IS NULL AND de.dose_unit_source_value IN ('mL', 'ml')) THEN de.quantity END AS volume_ml FROM {{cdm}}.drug_exposure de LEFT JOIN {{cdm}}.drug_strength ds ON ds.drug_concept_id = de.drug_concept_id LEFT JOIN {{cdm}}.concept dc ON dc.concept_id = de.drug_concept_id LEFT JOIN {{cdm}}.concept ic ON ic.concept_id = ds.ingredient_concept_id LEFT JOIN {{cdm}}.concept rc ON rc.concept_id = de.route_concept_id LEFT JOIN {{cdm}}.concept au ON au.concept_id = ds.amount_unit_concept_id LEFT JOIN {{cdm}}.concept nu ON nu.concept_id = ds.numerator_unit_concept_id LEFT JOIN {{cdm}}.concept du ON du.concept_id = ds.denominator_unit_concept_id WHERE de.person_id = :patientid AND de.drug_exposure_start_datetime < :to AND COALESCE(de.drug_exposure_end_datetime, de.drug_exposure_start_datetime) >= :from ORDER BY de.drug_exposure_start_datetime ASC, de.drug_exposure_id ASC",
+    "bind": {
+      "patientid": "$context.patientid",
+      "from": "$context.timerange.from",
+      "to": "$context.timerange.to"
+    },
+    "timeColumns": [
+      "start_time",
+      "end_time"
+    ]
+  },
+  "display": {
+    "chart": "gantt"
+  },
+  "cache": {
+    "ttlSeconds": 60
+  },
+  "limits": {
+    "maxRows": 20000
+  }
+}

@@ -7,6 +7,7 @@ import PlotElement from './PlotElement.vue';
 import TimeNavElement from './TimeNavElement.vue';
 import SearchElement from './SearchElement.vue';
 import DocumentsElement from './DocumentsElement.vue';
+import MedicationElement from './MedicationElement.vue';
 import { defineComponent, h, type PropType } from 'vue';
 import type { ElementConfig } from '../types';
 
@@ -27,4 +28,5 @@ export function registerBuiltinElements() {
   registerElement('timenav', TimeNavElement);
   registerElement('search', SearchElement);
   registerElement('documents', DocumentsElement);
+  registerElement('medication', MedicationElement);
 }

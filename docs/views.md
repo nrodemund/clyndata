@@ -92,7 +92,7 @@ engine.
 | Group | Types (initial set) |
 | --- | --- |
 | Containers | `vbox`, `hbox`, `panel`, `tabs` / `tab` *(implemented)*; `grid`, `split` *(planned)* |
-| Content | `label`, `table`, `plot`, `documents` *(implemented)*; `value`, `flowsheet`, `timeline`, `dicom-viewer` *(planned)* |
+| Content | `label`, `table`, `plot`, `documents`, `medication` *(implemented)*; `value`, `flowsheet`, `timeline`, `dicom-viewer` *(planned)* |
 | Input | `search`, `timenav` *(implemented)* |
 | Navigation | `nav` (icon/link bar), `button` (actions such as opening a window) |
 | Composition | `view` (embeds another view by reference) |
@@ -203,6 +203,41 @@ through trace parameters: `{ "item": "NoteSearch", "params": { "query":
 `highlights` column (`[{ start?, text, label?, kind?, title? }]`, kind
 `present` / `absent` / `possible`) and the `highlightQuery` text. Long texts
 are collapsed around the first highlight.
+
+### Medication (Gantt)
+
+`medication` shows drug exposures over the context's time range, one lane per
+drug (ingredient), so clinicians do not have to read OMOP rows:
+
+```json
+{ "type": "medication", "title": "Medication", "icon": "pills",
+  "options": { "bolusMaxSeconds": 60, "fluidTotal": true },
+  "traces": [ { "key": "drugs", "item": "DrugExposures" }, { "key": "weight", "item": "BodyWeight" } ] }
+```
+
+- **Infusions** (longer than `bolusMaxSeconds`, default 60) are bars. Bar
+  height follows the rate, so titrations are visible at a glance. Above the
+  bar the rate is shown where it changes: dose/h, dose/kg/h for mass units
+  (mg, µg, g; needs the weight trace) and ml/h. Carrier and maintenance fluids
+  (`options.fluids`, a regular expression; default: sodium chloride, Ringer,
+  glucose, …) show ml/h only. A single short infusion reads as amount and
+  duration ("1 g in 15 min · 100 ml").
+- **Boli** are syringe symbols with the dose.
+- **Fluid input** (top lane, `fluidTotal: false` hides it): the sum of all
+  infusions with a known volume as steps ("90 → 110 ml/h"); the header shows
+  the volume given in the shown period. Short spikes (e.g. a fluid bolus over
+  30 min) are drawn but not labelled.
+- Hover shows the details (times, dose and infusion rate, totals, the
+  original drug name, route and `drug_exposure_id`); dragging selects a time
+  range, like in plots.
+
+The table item must deliver the columns `id`, `drug`, `ingredient`, `route`,
+`start_time`, `end_time`, `dose`, `dose_unit` (UCUM code) and `volume_ml`, one
+row per constant-rate exposure. The seed item `DrugExposures` derives them from
+OMOP `drug_exposure`, `drug_strength` and `concept`; a site with another
+convention (e.g. rates in a separate table) adapts only the item SQL. The
+weight trace is a time series; its latest value is used (seed item
+`BodyWeight`, OMOP concept 3025315 in kg).
 
 ### Loading data
 

@@ -45,8 +45,11 @@ created and dropped per run.
 ### Synthetic dataset
 
 `scripts/demo-dataset.mjs` generates a deterministic OMOP CDM subset (person,
-visit_occurrence, measurement, concept): ICU stays with vital signs every 5
-minutes, temperature in °F, hourly urine, gaps and artifacts. Timestamps are
+visit_occurrence, measurement, drug_exposure, drug_strength, concept): ICU
+stays with vital signs every 5 minutes, temperature in °F, hourly urine, body
+weight, gaps and artifacts, and medication: carrier and maintenance fluids,
+titrated norepinephrine, sedation, heparin, short infusions and boli (one
+drug_exposure row per constant rate). Timestamps are
 stored as **local time** (`--timezone`, default Europe/Berlin), as in many
 hospital warehouses.
 

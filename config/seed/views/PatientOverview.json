@@ -72,6 +72,17 @@
           },
           {
             "type": "tab",
+            "label": "Medication",
+            "children": [
+              {
+                "type": "view",
+                "ref": "MedicationChart"
+              }
+            ],
+            "icon": "pills"
+          },
+          {
+            "type": "tab",
             "label": "Vitals (Plotly)",
             "children": [
               {

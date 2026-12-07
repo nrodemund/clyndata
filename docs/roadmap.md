@@ -25,6 +25,7 @@
 ## M1 – Viewer on real datasets
 - [ ] patient list as an item with a department context; department/patient search
 - [ ] window manager adapters: in-app and browser windows (BroadcastChannel)
+- [x] medication element: drug exposure Gantt with rates (dose/h, dose/kg/h, ml/h), boli, combined fluid input
 - [ ] flowsheet element (time-bucketed grid), value element, timeline element
 - [ ] selections end to end (case list → plots), context-list items with derived grants in the UI
 - [ ] secure processing environment deployment (offline install, no outbound network, container images)
