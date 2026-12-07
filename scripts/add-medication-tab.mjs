@@ -28,6 +28,7 @@ for (const id of views) {
   if (!existsSync(file)) { console.log(`- ${id}: not found in the config store, skipped`); continue; }
   const doc = JSON.parse(readFileSync(file, 'utf8'));
   let has = false;
+  /** @type {any} */
   let tabs = null;
   walk(doc.body, (el) => { if (el.type === 'view' && el.ref === 'MedicationChart') has = true; if (!tabs && el.type === 'tabs') tabs = el; });
   if (has) { console.log(`- ${id}: has the Medication tab already`); continue; }
